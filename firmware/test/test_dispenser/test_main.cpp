@@ -100,7 +100,7 @@ void test_empty_hopper_gives_no_flow() {
   FeedResult r = runFeed(req(50), io);
   TEST_ASSERT_EQUAL(FeedStatus::NoFlow, r.status);
   TEST_ASSERT_EQUAL(MAX_UNJAM_TRIES, r.unjamTries);
-  TEST_ASSERT_TRUE(r.durationMs <= 25000);  // T-VAZIO
+  TEST_ASSERT_TRUE(r.durationMs <= 30000);  // T-VAZIO (destravar agora também avança de volta)
 }
 
 void test_jam_is_cleared_by_reversing() {
@@ -191,6 +191,45 @@ void test_pulse_clamp() {
   TEST_ASSERT_TRUE(PULSE_MIN_MS >= 400);  // menos que isso o rotor nem vira um bolso (medido em 01/12/2026)
 }
 
+// Mecanismo de bolsos (como o real, 01/12/2026): a ração só cai quando o rotor passa à frente por um bolso
+// ainda cheio; recuar volta para bolsos já vazios. Lento anda 40 % do rápido.
+struct PocketIO : DispenserIO {
+  uint32_t t = 0;
+  double pos = 0;          // posição do rotor (rápido = 1 unidade/ms)
+  double pocketEvery = 900;
+  double pocketG = 7;
+  int nextPocket = 1;      // próximo bolso cheio à frente (os anteriores já esvaziaram)
+  double bowl = 0;
+  uint32_t nowMs() override { return t; }
+  void rotor(RotorDir dir, bool slow, uint16_t ms) override {
+    t += ms;
+    double d = ms * (slow ? 0.4 : 1.0);
+    pos += dir == RotorDir::Forward ? d : -d;
+    while (pos >= nextPocket * pocketEvery) {
+      bowl += pocketG;
+      nextPocket++;
+    }
+  }
+  void waitMs(uint16_t ms) override { t += ms; }
+  ScaleReading readStable() override {
+    t += 1000;
+    return {true, true, bowl};
+  }
+  bool cancelRequested() override { return false; }
+  void progress(double) override {}
+};
+
+void test_pockets_near_target_keep_moving_forward() {
+  // Perto da meta os giros eram curtos e lentos e o destravar recuava mais do que eles avançavam:
+  // o rotor voltava para bolsos vazios e terminava em NO_FLOW com ração no tubo.
+  PocketIO io;
+  FeedRequest q = req(20);
+  q.flowGPerMs = 0.01;
+  FeedResult r = runFeed(q, io);
+  TEST_ASSERT_NOT_EQUAL((int)FeedStatus::NoFlow, (int)r.status);
+  TEST_ASSERT_TRUE(r.servedG >= 20 - feedTolerance(20));
+}
+
 void test_stable_limit_has_noise_floor() {
   TEST_ASSERT_EQUAL_FLOAT(200, (float)stableLimitCounts(8.1, 0.5, 200, 400));    // fator baixo: vale o piso do ruído
   TEST_ASSERT_EQUAL_FLOAT(400, (float)stableLimitCounts(-800, 0.5, 200, 400));   // fator alto (e negativo): 0,5 g
@@ -212,6 +251,7 @@ int main() {
   RUN_TEST(test_pet_eating_sets_interference);
   RUN_TEST(test_timeout);
   RUN_TEST(test_pulse_clamp);
+  RUN_TEST(test_pockets_near_target_keep_moving_forward);
   RUN_TEST(test_stable_limit_has_noise_floor);
   return UNITY_END();
 }

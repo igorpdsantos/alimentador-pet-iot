@@ -80,7 +80,7 @@ IDLE → PRECHECK → DESTRAVA → BASELINE → GIRA → ASSENTA → PESA ─┬
 | GIRA | servo avança por `t_giro` ms e para (1500 µs) | — |
 | ASSENTA | espera 500 ms | — |
 | PESA | `servido` = soma dos ganhos positivos; `falta = meta − servido` | `falta ≤ 0,4 × tolerância` → DONE (parar antes dava dose sempre abaixo da meta) |
-| RECUA | **anti-travamento**: depois de 2 giros sem ganho, recua 600 ms e avança de novo; depois do 1º recuo, cada avanço sem ganho já é uma tentativa | 4 tentativas sem ganho → ERROR `NO_FLOW` (~24 s com o reservatório vazio) |
+| RECUA | **anti-travamento**: depois de 2 giros sem ganho, recua 600 ms e **avança 600 ms de volta** (recuar sozinho levava o rotor aos bolsos já vazios); depois do 1º recuo, cada avanço sem ganho já é uma tentativa. Giro sem ganho faz o próximo crescer (2×, 3×… até 1,5 s, rápido) para alcançar o próximo bolso cheio | 4 tentativas sem ganho → ERROR `NO_FLOW` (~24 s com o reservatório vazio) |
 | DONE / ERROR | para o servo, recua 150 ms (alivia as pás), pesa final, grava histórico, publica evento | → IDLE |
 
 ### 4.2 Tempo de giro

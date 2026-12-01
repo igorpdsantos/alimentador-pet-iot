@@ -67,8 +67,12 @@ FeedResult runFeed(const FeedRequest& req, DispenserIO& io) {
     if (missing <= tol * STOP_FRACTION) break;
 
     // GIRA → ASSENTA → PESA
-    bool slow = missing < POCKET_G;
-    uint16_t t = pulseMs(missing, r.flowGPerMs);
+    // Sem ganho no giro anterior (ou depois de destravar): o próximo bolso cheio está mais à frente. O giro cresce
+    // (2×, 3×… até PULSE_MAX_MS) e vai rápido; senão giros curtos e lentos não chegam nele e o rotor fica nos vazios.
+    uint8_t misses = noGain + r.unjamTries;
+    bool slow = missing < POCKET_G && misses == 0;
+    uint32_t tl = (uint32_t)pulseMs(missing, r.flowGPerMs) * (1 + misses);
+    uint16_t t = tl > PULSE_MAX_MS ? PULSE_MAX_MS : (uint16_t)tl;
     io.rotor(RotorDir::Forward, slow, t);
     r.pulses++;
     io.waitMs(SETTLE_MS);
@@ -93,6 +97,7 @@ FeedResult runFeed(const FeedRequest& req, DispenserIO& io) {
       r.unjamTries++;
       noGain = 0;
       io.rotor(RotorDir::Reverse, false, UNJAM_REVERSE_MS);
+      io.rotor(RotorDir::Forward, false, UNJAM_REVERSE_MS);  // volta ao ponto: recuar não pode levar aos bolsos vazios
     }
   }
 
