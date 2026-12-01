@@ -37,6 +37,7 @@ FeedResult runFeed(const FeedRequest& req, DispenserIO& io) {
   r.flowGPerMs = req.flowGPerMs < FLOW_MIN ? 0.01 : fmin(req.flowGPerMs, FLOW_MAX);
   uint32_t start = io.nowMs();
   uint32_t maxMs = req.maxDurationMs ? req.maxDurationMs : FEED_MAX_MS;
+  const uint16_t pocketMs = req.pocketMs ? req.pocketMs : POCKET_MS_DEFAULT;
   r.targetG = effectiveTarget(req);
 
   // PRECHECK
@@ -67,13 +68,19 @@ FeedResult runFeed(const FeedRequest& req, DispenserIO& io) {
     if (missing <= tol * STOP_FRACTION) break;
 
     // GIRA → ASSENTA → PESA
-    // Sem ganho no giro anterior (ou depois de destravar): o próximo bolso cheio está mais à frente. O giro cresce
-    // (2×, 3×… até PULSE_MAX_MS) e vai rápido; senão giros curtos e lentos não chegam nele e o rotor fica nos vazios.
+    // Giro em BOLSOS INTEIROS, sempre rápido (a ração cai por bolso; toque menor que um bolso solta 1 grão ou nada):
+    // 1 bolso perto da meta, até 3 quando falta muito. Sem ganho no giro anterior (ou depois de destravar), soma
+    // um bolso a mais: o próximo bolso cheio está mais à frente.
+    const bool slow = false;
     uint8_t misses = noGain + r.unjamTries;
-    bool slow = missing < POCKET_G && misses == 0;
-    uint32_t tl = (uint32_t)pulseMs(missing, r.flowGPerMs) * (1 + misses);
-    uint16_t t = tl > PULSE_MAX_MS ? PULSE_MAX_MS : (uint16_t)tl;
-    io.rotor(RotorDir::Forward, slow, t);
+    double gPerPocket = fmax(POCKET_G_FLOOR, r.flowGPerMs * pocketMs);
+    int n = (int)(missing / (2 * gPerPocket));
+    if (n < 1) n = 1;
+    n += misses;
+    if (n > MAX_POCKETS_PER_PULSE) n = MAX_POCKETS_PER_PULSE;
+    // n giros de 1 bolso seguidos (o servo perde ~50 ms arrancando: um giro de n × 112 ms andaria mais que n bolsos)
+    uint16_t t = (uint16_t)(n * pocketMs);
+    for (int k = 0; k < n; k++) io.rotor(RotorDir::Forward, slow, pocketMs);
     r.pulses++;
     io.waitMs(SETTLE_MS);
     ScaleReading now = io.readStable();

@@ -32,9 +32,16 @@ class HardwareIO : public DispenserIO {
  public:
   HardwareIO(uint32_t seq, uint32_t feedId, const Calibration& cal) : seq_(seq), feedId_(feedId), cal_(cal) {}
   uint32_t nowMs() override { return millis(); }
-  void rotor(RotorDir dir, bool slow, uint16_t ms) override { rotor::run(dir, slow, ms); }
+  void rotor(RotorDir dir, bool slow, uint16_t ms) override {
+    log((int8_t)dir, slow, ms, 0);
+    rotor::run(dir, slow, ms);
+  }
   void waitMs(uint16_t ms) override { vTaskDelay(pdMS_TO_TICKS(ms)); }
-  ScaleReading readStable() override { return scale::readFood(cal_); }
+  ScaleReading readStable() override {
+    ScaleReading r = scale::readFood(cal_);
+    log(0, false, 0, r.ok ? r.grams : -9999);
+    return r;
+  }
   bool cancelRequested() override { return gCancel; }
   void progress(double servedG) override {
     {
@@ -50,6 +57,12 @@ class HardwareIO : public DispenserIO {
   uint32_t seq_, feedId_;
   Calibration cal_;
   uint32_t lastProgress_ = 0;
+  uint32_t start_ = millis();
+  void log(int8_t dir, bool slow, uint16_t ms, double grams) {
+    Lock l;
+    if (g.traceN >= DeviceState::TRACE_MAX) return;
+    g.trace[g.traceN++] = {millis() - start_, dir, slow, ms, (float)grams};
+  }
 };
 
 void respondOk(const Command& c, JsonDocument& data) { net::respond(c.reqId, buildOk(c.reqId, data)); }
@@ -138,9 +151,14 @@ void feed(double grams, FeedMode mode, FeedSource source, uint8_t mealId, const 
   req.maxBowlG = set.maxBowlG;
   req.flowGPerMs = cal.flowGPerMs;
   req.requireBowl = true;
+  req.pocketMs = ROTOR_POCKET_MS;
   net::publish(Topic::Event, buildFeedStarted(seq, nowTs(), feedId, source, mealId, effectiveTarget(req)));
   Serial.printf("[disp] refeição %u: %.0f g (%s, %s)\n", feedId, grams, toString(mode), toString(source));
 
+  {
+    Lock l;
+    g.traceN = 0;
+  }
   HardwareIO io(seq, feedId, cal);
   FeedResult r = runFeed(req, io);
   Serial.printf("[disp] %s: %.1f de %.1f g em %u ms, %u giros, %u destravas\n", toString(r.status), r.servedG,

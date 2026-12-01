@@ -160,6 +160,20 @@ void addRoutes(WebServer& s, bool own) {
     if (body.length() == 0 || body.length() > 2048) return sendJson(*sp, 400, "{\"ok\":false,\"error\":\"INVALID_ARGS\"}");
     sendJson(*sp, 200, net::localCommand(body.c_str(), body.length()));
   });
+  s.on("/api/trace", HTTP_GET, [sp] {  // diagnóstico da última dosagem: [ms_desde_inicio, dir, lento, ms, gramas]
+    std::string out = "[";
+    {
+      Lock l;
+      char b[64];
+      for (int i = 0; i < g.traceN; i++) {
+        const auto& t = g.trace[i];
+        snprintf(b, sizeof(b), "%s[%u,%d,%d,%u,%.1f]", i ? "," : "", (unsigned)t.atMs, t.dir, t.slow ? 1 : 0, t.ms, t.grams);
+        out += b;
+      }
+    }
+    out += "]";
+    sendJson(*sp, 200, out);
+  });
   s.on("/api/resp", HTTP_GET, [sp] {
     std::string out;
     if (net::localResponse(sp->arg("id").c_str(), out)) return sendJson(*sp, 200, out);

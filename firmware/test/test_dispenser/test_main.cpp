@@ -14,7 +14,7 @@ struct FakeIO : DispenserIO {
   uint32_t t = 0;
   double bowl = 0;        // g na vasilha
   double hopper = 1000;   // g no reservatório
-  double flow = 0.012;    // g/ms real
+  double flow = 0.03;     // g/ms (≈ 4 g por bolso de 140 ms; o real cheio é ~0,08)
   int jamPulses = 0;      // giros para frente que não derrubam nada até recuar
   bool jamForever = false;
   bool scaleBroken = false;
@@ -196,8 +196,8 @@ void test_pulse_clamp() {
 struct PocketIO : DispenserIO {
   uint32_t t = 0;
   double pos = 0;          // posição do rotor (rápido = 1 unidade/ms)
-  double pocketEvery = 900;
-  double pocketG = 7;
+  double pocketEvery = POCKET_MS_DEFAULT;  // 1 bolso = 140 ms no rápido (medido)
+  double pocketG = 11;
   int nextPocket = 1;      // próximo bolso cheio à frente (os anteriores já esvaziaram)
   double bowl = 0;
   uint32_t nowMs() override { return t; }

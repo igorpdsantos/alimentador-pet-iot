@@ -29,6 +29,17 @@ struct DeviceState {
   bool hasLastFeed;
   FeedRecord lastFeed;
   double feedingServedG;
+  // Diagnóstico da última dosagem (página local, /api/trace): cada giro e cada pesagem, em ordem
+  struct TraceStep {
+    uint32_t atMs;   // desde o início da refeição
+    int8_t dir;      // +1 avança, -1 recua, 0 = pesagem
+    bool slow;
+    uint16_t ms;     // duração do giro
+    float grams;     // pesagem (dir 0)
+  };
+  static constexpr int TRACE_MAX = 64;
+  TraceStep trace[TRACE_MAX];
+  int traceN;
 };
 
 extern DeviceState g;

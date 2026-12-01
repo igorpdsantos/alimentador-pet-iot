@@ -86,8 +86,12 @@ IDLE → PRECHECK → DESTRAVA → BASELINE → GIRA → ASSENTA → PESA ─┬
 ### 4.2 Tempo de giro
 
 - `vazao` (g/ms de giro) aprendida por média móvel (α = 0,3), salva em NVS; inicial 0,01 g/ms (ajustar em T-VAZ).
-- `t_giro = clamp(falta × 0,6 / vazao, 400 ms, 1500 ms)`, com `vazao` limitada a 0,001–0,03 g/ms (medido na placa, 01/12/2026: com servo a ±200 µs caía 1 bolso de ~15 g a cada 2–4 s de giro e pulsos de 120–400 ms soltavam 1 grão ou nada; uma vazão aprendida de 0,069 g/ms, vinda da balança descalibrada, encolhia os pulsos); perto da meta (falta < 1 bolso) usar
-  velocidade baixa (ex.: 1600 µs) para cair grão a grão.
+- **Giro em bolsos inteiros** (01/12/2026): 1 bolso = **125 ms** a ±400 µs (`ROTOR_POCKET_MS`), medido com o grupo
+  alinhando o bolso com a saída. O servo perde ~50 ms arrancando, então n bolsos = **n giros de 125 ms seguidos**, não
+  um giro de n × 125 ms. Por pulso: `n = falta / (2 × g_por_bolso)`, entre 1 e 3, com `g_por_bolso = max(6 g, vazão
+  aprendida × 125 ms)`; cada giro sem ganho soma 1 bolso no próximo. Sem velocidade lenta: toques menores que um bolso
+  soltavam 1 grão ou nada e deixavam o rotor parado entre bolsos. Sem sensor de posição, o alinhamento varia um pouco de
+  giro a giro; a balança fecha a conta.
 - `tolerancia = max(3 g, 5 % da meta)`. Limites: dosagem ≤ 90 s; giro contínuo ≤ 2 s.
 - "Sem ganho": < 0,5 g depois de um giro.
 

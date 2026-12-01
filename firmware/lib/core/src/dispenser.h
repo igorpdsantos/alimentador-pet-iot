@@ -20,7 +20,10 @@ constexpr uint8_t NO_GAIN_PULSES = 2;
 constexpr uint8_t MAX_UNJAM_TRIES = 4;
 constexpr uint32_t FEED_MAX_MS = 90000;
 constexpr double FLOW_ALPHA = 0.3;
-constexpr double FLOW_MIN = 0.001, FLOW_MAX = 0.03;  // g/ms; medido ~0,005 (1 bolso de ~15 g a cada 2–4 s)
+constexpr double FLOW_MIN = 0.001, FLOW_MAX = 0.12;  // g/ms; bolso cheio ~11 g em 140 ms ≈ 0,08
+constexpr uint16_t POCKET_MS_DEFAULT = 125;  // giro de 1 bolso (60°) no rápido, alinhado com a saída (medido 01/12/2026)
+constexpr double POCKET_G_FLOOR = 6.0;       // gramas por bolso usadas no cálculo enquanto a vazão aprendida for menor
+constexpr uint8_t MAX_POCKETS_PER_PULSE = 3;
 
 enum class RotorDir : int8_t { Reverse = -1, Forward = 1 };
 
@@ -53,6 +56,7 @@ struct FeedRequest {
   double flowGPerMs;     // vazão aprendida
   uint32_t maxDurationMs;  // 0 = FEED_MAX_MS
   bool requireBowl;        // false em empty_hopper
+  uint16_t pocketMs;       // giro de 1 bolso; 0 = POCKET_MS_DEFAULT
 };
 
 struct FeedResult {
