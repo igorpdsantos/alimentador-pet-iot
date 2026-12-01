@@ -5,6 +5,7 @@ double feedTolerance(double target) { return fmax(3.0, 0.05 * target); }
 
 uint16_t pulseMs(double missing, double flow) {
   if (flow < FLOW_MIN) flow = FLOW_MIN;
+  if (flow > FLOW_MAX) flow = FLOW_MAX;
   double t = missing * 0.6 / flow;
   if (t < PULSE_MIN_MS) t = PULSE_MIN_MS;
   if (t > PULSE_MAX_MS) t = PULSE_MAX_MS;
@@ -33,7 +34,7 @@ void account(FeedResult& r, const ScaleReading& now, double& last, double& delta
 
 FeedResult runFeed(const FeedRequest& req, DispenserIO& io) {
   FeedResult r{};
-  r.flowGPerMs = req.flowGPerMs < FLOW_MIN ? 0.01 : req.flowGPerMs;
+  r.flowGPerMs = req.flowGPerMs < FLOW_MIN ? 0.01 : fmin(req.flowGPerMs, FLOW_MAX);
   uint32_t start = io.nowMs();
   uint32_t maxMs = req.maxDurationMs ? req.maxDurationMs : FEED_MAX_MS;
   r.targetG = effectiveTarget(req);

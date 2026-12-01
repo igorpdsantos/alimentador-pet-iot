@@ -10,7 +10,7 @@ constexpr double NO_GAIN_G = 0.5;            // ganho menor que isso = "sem ganh
 constexpr double INTERFERENCE_DROP_G = 5.0;  // queda maior = pet comendo
 constexpr double STOP_FRACTION = 0.4;        // para quando falta ≤ 40 % da tolerância
 constexpr double MIN_SERVE_G = 3.0;          // fill_to com menos que isso = SKIPPED_FULL
-constexpr uint16_t PULSE_MIN_MS = 120;
+constexpr uint16_t PULSE_MIN_MS = 400;     // medido na placa: pulsos de 120–400 ms soltavam 1 grão ou nada
 constexpr uint16_t PULSE_MAX_MS = 1500;
 constexpr uint16_t SETTLE_MS = 500;
 constexpr uint16_t LOOSEN_MS = 250;
@@ -20,7 +20,7 @@ constexpr uint8_t NO_GAIN_PULSES = 2;
 constexpr uint8_t MAX_UNJAM_TRIES = 4;
 constexpr uint32_t FEED_MAX_MS = 90000;
 constexpr double FLOW_ALPHA = 0.3;
-constexpr double FLOW_MIN = 0.001, FLOW_MAX = 0.2;  // g/ms
+constexpr double FLOW_MIN = 0.001, FLOW_MAX = 0.03;  // g/ms; medido ~0,005 (1 bolso de ~15 g a cada 2–4 s)
 
 enum class RotorDir : int8_t { Reverse = -1, Forward = 1 };
 

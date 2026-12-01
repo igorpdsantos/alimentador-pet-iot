@@ -1,7 +1,7 @@
 // Pinos, constantes e limites do hardware. Espelha specs/02-hardware.md §2 — mudou aqui, mude lá.
 #pragma once
 
-#define FW_VERSION "0.2.0"
+#define FW_VERSION "0.2.1"
 
 // ---- Pinos (ESP32 DOIT DevKit V1) ----
 #define PIN_SERVO 18        // servo 360° do rotor (PWM 50 Hz)
@@ -16,8 +16,9 @@
 // ---- Servo 360° ----
 #define SERVO_MIN_US 1000
 #define SERVO_MAX_US 2000
-#define SERVO_FAST_DELTA_US 200   // avança/recua = neutro ± 200 µs
-#define SERVO_SLOW_DELTA_US 100   // lento perto da meta
+#define SERVO_FAST_DELTA_US 400   // avança/recua = neutro ± 400 µs (velocidade e força máximas; com 200 o rotor
+                                  // carregado de ração levava 2–4 s por bolso)
+#define SERVO_SLOW_DELTA_US 250   // lento perto da meta (com 100 o servo quase não girava sob carga)
 #define ROTOR_FWD_SIGN 1          // -1 se o servo foi montado invertido
 
 // ---- Balança ----

@@ -186,6 +186,9 @@ void test_pulse_clamp() {
   TEST_ASSERT_EQUAL(PULSE_MIN_MS, pulseMs(0.1, 0.01));
   TEST_ASSERT_EQUAL(PULSE_MAX_MS, pulseMs(500, 0.01));
   TEST_ASSERT_EQUAL(600, pulseMs(10, 0.01));
+  // Vazão aprendida irreal (veio de balança descalibrada) não pode encolher o pulso abaixo do de FLOW_MAX
+  TEST_ASSERT_EQUAL(pulseMs(10, FLOW_MAX), pulseMs(10, 0.069));
+  TEST_ASSERT_TRUE(PULSE_MIN_MS >= 400);  // menos que isso o rotor nem vira um bolso (medido em 01/12/2026)
 }
 
 void test_stable_limit_has_noise_floor() {

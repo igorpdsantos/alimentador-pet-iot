@@ -86,7 +86,7 @@ IDLE → PRECHECK → DESTRAVA → BASELINE → GIRA → ASSENTA → PESA ─┬
 ### 4.2 Tempo de giro
 
 - `vazao` (g/ms de giro) aprendida por média móvel (α = 0,3), salva em NVS; inicial 0,01 g/ms (ajustar em T-VAZ).
-- `t_giro = clamp(falta × 0,6 / vazao, 120 ms, 1500 ms)`; perto da meta (falta < 1 bolso) usar
+- `t_giro = clamp(falta × 0,6 / vazao, 400 ms, 1500 ms)`, com `vazao` limitada a 0,001–0,03 g/ms (medido na placa, 01/12/2026: com servo a ±200 µs caía 1 bolso de ~15 g a cada 2–4 s de giro e pulsos de 120–400 ms soltavam 1 grão ou nada; uma vazão aprendida de 0,069 g/ms, vinda da balança descalibrada, encolhia os pulsos); perto da meta (falta < 1 bolso) usar
   velocidade baixa (ex.: 1600 µs) para cair grão a grão.
 - `tolerancia = max(3 g, 5 % da meta)`. Limites: dosagem ≤ 90 s; giro contínuo ≤ 2 s.
 - "Sem ganho": < 0,5 g depois de um giro.
@@ -94,7 +94,7 @@ IDLE → PRECHECK → DESTRAVA → BASELINE → GIRA → ASSENTA → PESA ─┬
 ### 4.3 Servo 360° e anti-travamento
 
 - `SERVO_PARADO` (≈ 1500 µs) calibrável (`servo_trim`): servos contínuos "andam" devagar se o neutro
-  estiver errado. `SERVO_AVANCA` e `SERVO_RECUA` = neutro ± 200 µs; lento = neutro + 100 µs.
+  estiver errado. `SERVO_AVANCA` e `SERVO_RECUA` = neutro ± 400 µs (velocidade e força máximas); lento = neutro ± 250 µs.
 - Desligar o PWM (`detach`) parado → zero consumo e zero "zumbido".
 - Travamento sem encoder: detectado por **ausência de ganho de peso**. Sequência: recua 600 ms →
   avança; repete até 4×. O **chapéu** (mecânica §3.1) tira boa parte do peso de cima do rotor e o chanfro do escudo levanta o grão, então um grão
