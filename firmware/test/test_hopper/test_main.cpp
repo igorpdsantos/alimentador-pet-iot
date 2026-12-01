@@ -37,6 +37,17 @@ void test_jam_with_food_left_is_not_empty() {
   TEST_ASSERT_EQUAL_FLOAT(120, h.remainingG);
 }
 
+void test_refill_that_overflows_means_estimate_was_wrong() {
+  Hopper h;
+  hopperInit(h);
+  hopperRefillFull(h);         // estimativa 800 g; o tubo esvaziou sem NO_FLOW lembrado (reinício)
+  hopperRefillGrams(h, 100);   // 800 + 100 não cabe: a estimativa estava errada, o tubo tinha ~0
+  TEST_ASSERT_EQUAL_FLOAT(100, h.remainingG);
+  hopperServed(h, 30);
+  hopperRefillGrams(h, 50);    // cabe: soma normal
+  TEST_ASSERT_EQUAL_FLOAT(120, h.remainingG);
+}
+
 void test_refill_after_empty_starts_from_zero() {
   Hopper h;
   hopperInit(h);
@@ -79,6 +90,7 @@ int main() {
   RUN_TEST(test_learns_capacity_after_full_refill);
   RUN_TEST(test_jam_with_food_left_is_not_empty);
   RUN_TEST(test_refill_after_empty_starts_from_zero);
+  RUN_TEST(test_refill_that_overflows_means_estimate_was_wrong);
   RUN_TEST(test_days_left);
   RUN_TEST(test_low_alert);
   return UNITY_END();

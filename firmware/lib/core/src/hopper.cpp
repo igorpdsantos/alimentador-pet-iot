@@ -31,7 +31,8 @@ void hopperRefillFull(Hopper& h) {
 
 void hopperRefillGrams(Hopper& h, double g, bool wasEmpty) {
   if (g <= 0) return;
-  if (wasEmpty) h.remainingG = 0;
+  // Depois de NO_FLOW, ou se somar não caberia no tubo (a estimativa estava alta demais), o tubo tinha ~0.
+  if (wasEmpty || h.remainingG + g > h.capacityG) h.remainingG = 0;
   h.remainingG += g;
   if (h.remainingG > h.capacityG) h.remainingG = h.capacityG;
   h.fullSinceRefill = false;

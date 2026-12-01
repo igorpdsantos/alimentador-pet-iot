@@ -1,7 +1,7 @@
 // Pinos, constantes e limites do hardware. Espelha specs/02-hardware.md §2 — mudou aqui, mude lá.
 #pragma once
 
-#define FW_VERSION "0.2.2"
+#define FW_VERSION "0.2.3"
 
 // ---- Pinos (ESP32 DOIT DevKit V1) ----
 #define PIN_SERVO 18        // servo 360° do rotor (PWM 50 Hz)
