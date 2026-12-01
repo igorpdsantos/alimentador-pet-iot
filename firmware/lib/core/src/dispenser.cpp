@@ -57,30 +57,29 @@ FeedResult runFeed(const FeedRequest& req, DispenserIO& io) {
   double last = base.grams;
 
   double tol = feedTolerance(r.targetG);
-  uint8_t noGain = 0;
-  bool finished = false;
+  int dry = 0;         // bolsos seguidos que chegaram à saída sem soltar ração
+  uint8_t misses = 0;  // pesagens seguidas sem ganho (o próximo giro leva um bolso a mais)
   r.status = FeedStatus::Ok;
 
-  while (!finished) {
+  for (;;) {
     if (io.cancelRequested()) { r.status = FeedStatus::Canceled; break; }
     if (io.nowMs() - start > maxMs) { r.status = FeedStatus::Timeout; break; }
     double missing = r.targetG - r.servedG;
     if (missing <= tol * STOP_FRACTION) break;
 
-    // GIRA → ASSENTA → PESA
-    // Giro em BOLSOS INTEIROS, sempre rápido (a ração cai por bolso; toque menor que um bolso solta 1 grão ou nada):
-    // 1 bolso perto da meta, até 3 quando falta muito. Sem ganho no giro anterior (ou depois de destravar), soma
-    // um bolso a mais: o próximo bolso cheio está mais à frente.
-    const bool slow = false;
-    uint8_t misses = noGain + r.unjamTries;
+    // SACODE → GIRA 1 BOLSO (n vezes) → ASSENTA → PESA. Medido (01/12/2026): só girando para frente a ração não entra
+    // nos bolsos e eles passam vazios pela saída; o vai e volta antes de cada bolso faz ela descer. Bolsos inteiros
+    // de 125 ms (toque menor solta 1 grão ou nada); n giros separados porque o servo perde ~50 ms arrancando.
     double gPerPocket = fmax(POCKET_G_FLOOR, r.flowGPerMs * pocketMs);
     int n = (int)(missing / (2 * gPerPocket));
     if (n < 1) n = 1;
     n += misses;
     if (n > MAX_POCKETS_PER_PULSE) n = MAX_POCKETS_PER_PULSE;
-    // n giros de 1 bolso seguidos (o servo perde ~50 ms arrancando: um giro de n × 112 ms andaria mais que n bolsos)
-    uint16_t t = (uint16_t)(n * pocketMs);
-    for (int k = 0; k < n; k++) io.rotor(RotorDir::Forward, slow, pocketMs);
+    for (int k = 0; k < n; k++) {
+      io.rotor(RotorDir::Reverse, false, AGITATE_MS);
+      io.rotor(RotorDir::Forward, false, AGITATE_MS);
+      io.rotor(RotorDir::Forward, false, pocketMs);
+    }
     r.pulses++;
     io.waitMs(SETTLE_MS);
     ScaleReading now = io.readStable();
@@ -90,26 +89,26 @@ FeedResult runFeed(const FeedRequest& req, DispenserIO& io) {
     io.progress(r.servedG);
 
     if (delta >= NO_GAIN_G) {
-      noGain = 0;
-      if (!slow) {
-        double f = (1 - FLOW_ALPHA) * r.flowGPerMs + FLOW_ALPHA * (delta / t);
-        r.flowGPerMs = fmin(FLOW_MAX, fmax(FLOW_MIN, f));
-      }
+      dry = 0;
+      misses = 0;
+      double f = (1 - FLOW_ALPHA) * r.flowGPerMs + FLOW_ALPHA * (delta / (n * pocketMs));
+      r.flowGPerMs = fmin(FLOW_MAX, fmax(FLOW_MIN, f));
       continue;
     }
-    // RECUA: anti-travamento. Antes do primeiro recuo espera 2 giros sem ganho;
-    // depois, cada "avança de novo" sem ganho já conta como tentativa falha.
-    if (++noGain >= (r.unjamTries ? 1 : NO_GAIN_PULSES)) {
-      if (r.unjamTries >= MAX_UNJAM_TRIES) { r.status = FeedStatus::NoFlow; finished = true; break; }
+    // Sem ganho: só desiste depois de 2 voltas inteiras secas (pedido do grupo: bolsos vazios antes da ração
+    // descer não são "vazio"). A cada volta seca, um destravar mais forte que volta ao mesmo ponto.
+    int before = dry;
+    dry += n;
+    misses++;
+    if (dry >= DRY_POCKETS_NO_FLOW) { r.status = FeedStatus::NoFlow; break; }
+    if (dry / DRY_POCKETS_UNJAM > before / DRY_POCKETS_UNJAM) {
       r.unjamTries++;
-      noGain = 0;
       io.rotor(RotorDir::Reverse, false, UNJAM_REVERSE_MS);
-      io.rotor(RotorDir::Forward, false, UNJAM_REVERSE_MS);  // volta ao ponto: recuar não pode levar aos bolsos vazios
+      io.rotor(RotorDir::Forward, false, UNJAM_REVERSE_MS);
     }
   }
 
-  // DONE / ERROR: alivia as pás e pesa o final
-  io.rotor(RotorDir::Reverse, false, RELIEF_MS);
+  // DONE / ERROR: pesa o final (sem recuo de alívio: ele desalinhava o bolso da próxima refeição)
   if (r.status != FeedStatus::ScaleError) {
     io.waitMs(SETTLE_MS);
     ScaleReading fin = io.readStable();

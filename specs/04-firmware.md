@@ -80,12 +80,15 @@ IDLE → PRECHECK → DESTRAVA → BASELINE → GIRA → ASSENTA → PESA ─┬
 | GIRA | servo avança por `t_giro` ms e para (1500 µs) | — |
 | ASSENTA | espera 500 ms | — |
 | PESA | `servido` = soma dos ganhos positivos; `falta = meta − servido` | `falta ≤ 0,4 × tolerância` → DONE (parar antes dava dose sempre abaixo da meta) |
-| RECUA | **anti-travamento**: depois de 2 giros sem ganho, recua 600 ms e **avança 600 ms de volta** (recuar sozinho levava o rotor aos bolsos já vazios); depois do 1º recuo, cada avanço sem ganho já é uma tentativa. Giro sem ganho faz o próximo crescer (2×, 3×… até 1,5 s, rápido) para alcançar o próximo bolso cheio | 4 tentativas sem ganho → ERROR `NO_FLOW` (~24 s com o reservatório vazio) |
+| SECO | Bolso que chega vazio à saída. **Só é `NO_FLOW` depois de 12 bolsos seguidos (2 voltas) sem cair nada** (pedido do grupo, 01/12/2026: bolsos vazios antes da ração descer não são "vazio"). Cada pesagem sem ganho soma 1 bolso ao próximo giro (até 3); a cada volta seca, destravar forte (recua 600 ms + avança 600 ms, volta ao ponto) | 12 bolsos |
 | DONE / ERROR | para o servo, recua 150 ms (alivia as pás), pesa final, grava histórico, publica evento | → IDLE |
 
 ### 4.2 Tempo de giro
 
 - `vazao` (g/ms de giro) aprendida por média móvel (α = 0,3), salva em NVS; inicial 0,01 g/ms (ajustar em T-VAZ).
+- **Sacode antes de cada bolso** (01/12/2026): recua 300 ms + avança 300 ms (volta ao mesmo ponto) e só então gira o
+  bolso. Medido: girando só para frente os bolsos passavam vazios (4 voltas soltaram 16 g); com o vai e volta, 7 e 13,5 g
+  por bolso. Sem recuo de alívio no fim (desalinhava o bolso da refeição seguinte).
 - **Giro em bolsos inteiros** (01/12/2026): 1 bolso = **125 ms** a ±400 µs (`ROTOR_POCKET_MS`), medido com o grupo
   alinhando o bolso com a saída. O servo perde ~50 ms arrancando, então n bolsos = **n giros de 125 ms seguidos**, não
   um giro de n × 125 ms. Por pulso: `n = falta / (2 × g_por_bolso)`, entre 1 e 3, com `g_por_bolso = max(6 g, vazão

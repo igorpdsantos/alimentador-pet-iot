@@ -16,8 +16,9 @@ constexpr uint16_t SETTLE_MS = 500;
 constexpr uint16_t LOOSEN_MS = 250;
 constexpr uint16_t UNJAM_REVERSE_MS = 600;
 constexpr uint16_t RELIEF_MS = 150;
-constexpr uint8_t NO_GAIN_PULSES = 2;
-constexpr uint8_t MAX_UNJAM_TRIES = 4;
+constexpr uint16_t AGITATE_MS = 300;          // antes de cada bolso: recua e avança isto (sacode e enche o bolso)
+constexpr uint8_t DRY_POCKETS_UNJAM = 6;     // a cada volta (6 bolsos) seca, um destravar mais forte
+constexpr uint8_t DRY_POCKETS_NO_FLOW = 12;  // 2 voltas seguidas sem cair nada = vazio ou travado
 constexpr uint32_t FEED_MAX_MS = 90000;
 constexpr double FLOW_ALPHA = 0.3;
 constexpr double FLOW_MIN = 0.001, FLOW_MAX = 0.12;  // g/ms; bolso cheio ~11 g em 140 ms ≈ 0,08

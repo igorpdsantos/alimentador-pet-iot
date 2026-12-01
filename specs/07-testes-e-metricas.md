@@ -23,7 +23,7 @@ testes dos dois lados — garante que firmware e app concordam com o contrato.
 | T-DOS | **Precisão da dose** | 10 refeições de 20 g, 10 de 50 g, 10 de 100 g | Erro médio ≤ 5 %, nenhuma > 10 % |
 | T-FLX | Escoamento / entupimento | Reservatório cheio → vazio em refeições de 50 g | Nenhum `NO_FLOW` com ração disponível |
 | T-JAM | **Vários tamanhos de grão** | Repetir T-DOS e T-FLX com ração de gato (~6 mm), cão pequeno (~10 mm) e cão grande (~18–22 mm) | Nenhum travamento permanente; registrar quantas vezes a rotina de destravar agiu |
-| T-VAZIO | Reservatório vazio | Dosar com reservatório vazio | Status `NO_FLOW` em ≤ 30 s, rotor parado (era 25 s; desde 01/12/2026 o destravar também avança de volta) |
+| T-VAZIO | Reservatório vazio | Dosar com reservatório vazio | Status `NO_FLOW` depois de 2 voltas (12 bolsos) sem cair nada, em ≤ 60 s, rotor parado (era 25 s; mudou em 01/12/2026 para não chamar de vazio os bolsos secos antes da ração descer) |
 | T-VAS | Vasilha ausente | Tirar a vasilha e mandar alimentar | `BOWL_MISSING`, servo não se move |
 | T-AGD | Agenda | 3 refeições em horários próximos; desligar Wi-Fi do roteador antes da 2ª | As 3 são servidas; histórico sincroniza ao voltar |
 | T-LAT | Latência | 10 comandos "alimentar agora", cronometrar até o servo mover | Mediana < 3 s |

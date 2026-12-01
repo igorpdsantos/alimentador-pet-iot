@@ -16,6 +16,7 @@ struct FakeIO : DispenserIO {
   double hopper = 1000;   // g no reservatório
   double flow = 0.03;     // g/ms (≈ 4 g por bolso de 140 ms; o real cheio é ~0,08)
   int jamPulses = 0;      // giros para frente que não derrubam nada até recuar
+  int dryPockets = 0;     // primeiros bolsos que chegam vazios à saída (ração ainda não desceu)
   bool jamForever = false;
   bool scaleBroken = false;
   int cancelAfterPulses = -1;
@@ -32,10 +33,11 @@ struct FakeIO : DispenserIO {
       if (!jamForever && ms == UNJAM_REVERSE_MS) jamPulses = 0;
       return;
     }
-    if (ms == LOOSEN_MS) return;  // destrava inicial: assume que não cai nada
+    if (ms == LOOSEN_MS || ms == AGITATE_MS) return;  // destrava inicial e sacudida: não levam bolso à saída
     forwardPulses++;
     if (petEatsAtPulse == forwardPulses) bowl -= 30;
     if (jamForever || jamPulses > 0) return;
+    if (dryPockets > 0) { dryPockets--; return; }
     double g = fmin(hopper, ms * flow * (slow ? 0.5 : 1.0));
     hopper -= g;
     bowl += g;
@@ -99,8 +101,17 @@ void test_empty_hopper_gives_no_flow() {
   io.hopper = 0;
   FeedResult r = runFeed(req(50), io);
   TEST_ASSERT_EQUAL(FeedStatus::NoFlow, r.status);
-  TEST_ASSERT_EQUAL(MAX_UNJAM_TRIES, r.unjamTries);
-  TEST_ASSERT_TRUE(r.durationMs <= 30000);  // T-VAZIO (destravar agora também avança de volta)
+  TEST_ASSERT_EQUAL(DRY_POCKETS_NO_FLOW / DRY_POCKETS_UNJAM - 1, r.unjamTries);  // destrava na 1ª volta seca; na 2ª desiste
+  TEST_ASSERT_TRUE(r.durationMs <= 60000);  // T-VAZIO: 2 voltas (12 bolsos) sem cair nada
+}
+
+void test_dry_pockets_before_food_are_not_no_flow() {
+  // Pedido do grupo (01/12/2026): bolsos vazios antes da ração descer não são "vazio"; só 2 voltas secas.
+  FakeIO io;
+  io.dryPockets = 9;
+  FeedResult r = runFeed(req(30), io);
+  TEST_ASSERT_EQUAL(FeedStatus::Ok, r.status);
+  TEST_ASSERT_FLOAT_WITHIN(feedTolerance(30), 30, r.servedG);
 }
 
 void test_jam_is_cleared_by_reversing() {
@@ -242,6 +253,7 @@ int main() {
   RUN_TEST(test_learns_flow);
   RUN_TEST(test_precheck_failures);
   RUN_TEST(test_empty_hopper_gives_no_flow);
+  RUN_TEST(test_dry_pockets_before_food_are_not_no_flow);
   RUN_TEST(test_jam_is_cleared_by_reversing);
   RUN_TEST(test_permanent_jam);
   RUN_TEST(test_partial_when_hopper_runs_out);
