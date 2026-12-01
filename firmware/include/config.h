@@ -1,7 +1,7 @@
 // Pinos, constantes e limites do hardware. Espelha specs/02-hardware.md §2 — mudou aqui, mude lá.
 #pragma once
 
-#define FW_VERSION "0.1.0"
+#define FW_VERSION "0.2.0"
 
 // ---- Pinos (ESP32 DOIT DevKit V1) ----
 #define PIN_SERVO 18        // servo 360° do rotor (PWM 50 Hz)
@@ -39,12 +39,17 @@
 
 // ---- Tempos ----
 #define SCHEDULE_CHECK_MS 20000
-#define BOWL_READ_MS 60000
+#define BOWL_READ_MS 1000           // leitura da vasilha para o app (cada leitura leva ~1 s)
+#define BOWL_DISPLAY_BAND_G 3       // o valor mostrado só muda se o peso sair ±3 g dele
+#define BOWL_DISPLAY_CONFIRM 2      // ... por 2 leituras seguidas (ignora o pet esbarrando)
 #define CONSUMPTION_PERIOD_S 900    // amostra de consumo a cada 15 min
 #define STATUS_MAX_INTERVAL_MS 60000
 #define STATUS_BATTERY_INTERVAL_MS 300000  // nas pilhas, no máximo a cada 5 min
 #define PROGRESS_INTERVAL_MS 1000
 #define BUTTON_REFILL_HOLD_MS 3000
+#define BUTTON_DEBOUNCE_MS 40       // o botão só muda de estado depois de 40 ms estável (mola/mau contato)
+#define BUTTON_LOCKOUT_MS 1500      // depois de um clique, ignora outro por 1,5 s (evita porção dupla)
+#define LED_REFUSED_MS 3000         // refeição recusada: LED pisca muito rápido por 3 s
 #define BOOT_RESET_HOLD_MS 10000
 #define EMPTY_HOPPER_MAX_MS 300000
 #define EXERCISE_HOUR 3             // "exercício" diário do rotor às 03:30
@@ -56,7 +61,20 @@
 #define MQTT_BUFFER_SIZE 8192
 #define MQTT_MAX_PAYLOAD 7000       // margem para o tópico e o cabeçalho
 #define MQTT_BACKOFF_MAX_MS 60000
-#define PORTAL_TIMEOUT_S 180
+#define PORTAL_TIMEOUT_S 120      // portal sem uso fecha e volta a tentar a rede salva
+#define WIFI_BOOT_CONNECT_S 8      // no boot, cada tentativa na rede salva espera até 8 s...
+#define WIFI_BOOT_RETRIES 3        // ... e tenta 3 vezes (a 1ª tentativa do ESP32 às vezes falha à toa)
+#define WIFI_RETRY_MS 15000        // sem Wi-Fi: tenta a rede salva de novo a cada 15 s
+#define WIFI_BOOT_PORTAL_MS 60000  // nunca conectou desde o boot: portal reabre após 1 min tentando
+#define WIFI_LOST_PORTAL_MS 600000 // já conectou e caiu: só reabre o portal após 10 min sem rede
+#define WIFI_RETRY_AP_BUSY_MS 60000 // com celulares no Wi-Fi do alimentador, tenta a rede salva só a cada 1 min
+                                    // (cada tentativa varre os canais e derruba a página local por ~2 s)
+#define MQTT_TLS_HANDSHAKE_S 12     // a biblioteca espera até 120 s por um TLS travado (rede do celular ruim)
+#define MQTT_SOCKET_TIMEOUT_S 8
+// ---- Controle local (plano B sem internet, specs/04-firmware.md §8.1) ----
+#define LOCAL_AP_ALWAYS 1           // Wi-Fi próprio "Alimentador-xxxxxx" sempre no ar, com a página em 192.168.4.1
+#define LOCAL_AP_MAX_CLIENTS 8      // celulares ao mesmo tempo no Wi-Fi do alimentador (máx. 10 no ESP32)
+#define PORTAL_SCAN_CACHE_MS 20000  // lista de redes do portal vale 20 s; depois a página inicial varre de novo em 2º plano
 #define TIME_VALID_AFTER 1700000000 // epoch: antes disso, NTP ainda não sincronizou
 
 // ---- Histórico ----

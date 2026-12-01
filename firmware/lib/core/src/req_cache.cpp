@@ -24,3 +24,13 @@ void ReqCache::complete(const char* reqId, const std::string& response) {
     }
   }
 }
+
+ReqCache::Lookup ReqCache::peek(const char* reqId, std::string& response) const {
+  for (const auto& e : entries_) {
+    if (e.reqId.empty() || e.reqId != reqId) continue;
+    if (!e.done) return Lookup::Pending;
+    response = e.response;
+    return Lookup::Done;
+  }
+  return Lookup::New;
+}

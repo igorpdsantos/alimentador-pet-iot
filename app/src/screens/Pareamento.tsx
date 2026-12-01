@@ -98,8 +98,8 @@ export function Pareamento() {
         <ol style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 8 }}>
           <li>Ligue o alimentador na tomada e na chave.</li>
           <li>Aponte a câmera do celular para o QR <b>1. Configurar o Wi-Fi</b> e entre na rede do alimentador.</li>
-          <li>Na página que abrir, toque em <b>Configurar Wi-Fi</b>, escolha o Wi-Fi da sua casa e digite a senha dele.</li>
-          <li>Volte ao Wi-Fi de casa e aponte a câmera para o QR <b>2. Abrir o app</b>. Ele conecta sozinho.</li>
+          <li>Na página que abrir, toque em <b>Configurar Wi-Fi</b>, escolha o Wi-Fi da sua casa (ou o ponto de acesso do celular, em 2,4 GHz) e digite a senha dele.</li>
+          <li>Volte o celular para a internet e aponte a câmera para o QR <b>2. Abrir o app</b>. Ele conecta sozinho.</li>
         </ol>
       </section>
 

@@ -19,7 +19,8 @@ export function Calibracao({ back }: { back: () => void }) {
   const paused = useRef(false);
   const liveRead = useRef<Promise<unknown> | null>(null);
 
-  // Leitura ao vivo o mais rápido possível: novo pedido logo que o anterior volta (o firmware lê em ~0,3 s).
+  // Leitura ao vivo: novo pedido 0,6 s depois que o anterior volta (o firmware lê em ~0,3 s). Sem a folga, na
+  // internet do celular a tela enchia o link de pedidos e atrasava os passos da calibração.
   useEffect(() => {
     if (!canCommand) return;
     let stop = false;
@@ -38,7 +39,7 @@ export function Calibracao({ back }: { back: () => void }) {
         inFlight = false;
         liveRead.current = null;
       }
-    }, 100);
+    }, 600);
     return () => {
       stop = true;
       clearInterval(t);
@@ -48,7 +49,7 @@ export function Calibracao({ back }: { back: () => void }) {
   const steps = [
     {
       title: 'Tire tudo da plataforma',
-      text: 'Deixe a plataforma da balança vazia, sem a vasilha, e sem encostar em nada.',
+      text: 'Deixe a plataforma da balança vazia, sem a vasilha, e sem encostar em nada. Espere uns 30 s com ela parada: depois de um peso, ela leva um tempo para voltar ao zero.',
       action: 'Pronto, está vazia',
       run: () => run('tare_platform', {}),
     },
@@ -76,7 +77,11 @@ export function Calibracao({ back }: { back: () => void }) {
       paused.current = false;
     }
     if (!r) return;
-    if (r && 'unstable' in r && r.unstable) toast('Leitura oscilando: confira se nada encosta na plataforma', 'warn');
+    if (r && 'unstable' in r && r.unstable) {
+      // Gravar com leitura oscilando deixa a balança errada: fica no mesmo passo para repetir.
+      toast('Leitura oscilando: espere a balança parar, confira se nada encosta e repita este passo', 'warn');
+      return;
+    }
     setStep(step + 1);
   }
 

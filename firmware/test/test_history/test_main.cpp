@@ -76,10 +76,23 @@ void test_req_cache() {
   TEST_ASSERT_EQUAL(ReqCache::Lookup::New, c.check("a", resp));
 }
 
+void test_req_cache_peek_does_not_register() {
+  ReqCache c;
+  std::string resp;
+  TEST_ASSERT_EQUAL(ReqCache::Lookup::New, c.peek("w1", resp));
+  TEST_ASSERT_EQUAL(ReqCache::Lookup::New, c.peek("w1", resp));  // peek não registra
+  TEST_ASSERT_EQUAL(ReqCache::Lookup::New, c.check("w1", resp));
+  TEST_ASSERT_EQUAL(ReqCache::Lookup::Pending, c.peek("w1", resp));
+  c.complete("w1", "{\"ok\":false}");
+  TEST_ASSERT_EQUAL(ReqCache::Lookup::Done, c.peek("w1", resp));
+  TEST_ASSERT_EQUAL_STRING("{\"ok\":false}", resp.c_str());
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_query_pages_in_order);
   RUN_TEST(test_wraps_and_recovers);
   RUN_TEST(test_req_cache);
+  RUN_TEST(test_req_cache_peek_does_not_register);
   return UNITY_END();
 }

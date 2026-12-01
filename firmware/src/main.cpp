@@ -4,6 +4,7 @@
 #include "config.h"
 #include "control.h"
 #include "history.h"
+#include "local_web.h"
 #include "monitor.h"
 #include "net.h"
 #include "power.h"
@@ -32,6 +33,7 @@ void setup() {
   if (history::begin() && history::maxSeq() > g.seq) g.seq = history::maxSeq();  // NVS atrasado
   net::begin();
   control::begin();
+  localweb::begin();  // página local (plano B sem internet); a task de rede liga quando der
 
   xTaskCreatePinnedToCore(net::task, "net", 12288, nullptr, 1, nullptr, 0);
   xTaskCreatePinnedToCore(control::task, "control", 8192, nullptr, 2, nullptr, 1);

@@ -1171,7 +1171,7 @@ Montado! Falta ligar, configurar o Wi-Fi, calibrar e encher.
 **Faça:**
 
 1. Chave desligada → fonte na tomada → liga a chave. LED pisca devagar.
-2. No celular, conecte na rede **"Alimentador-XXXXXX"** com a **senha da etiqueta** e escolha o Wi-Fi da casa.
+2. No celular, conecte na rede **"Alimentador-XXXXXX"** com a **senha da etiqueta** e escolha o Wi-Fi da casa (ou o ponto de acesso do celular, na banda 2,4 GHz).
 3. No app: parear → **calibrar a balança** (plataforma vazia → peso conhecido, ex. pacote de 500 g → vasilha vazia).
 4. **Calibrar a bateria**: meça as pilhas com o multímetro e digite a tensão.
 5. Encha o tubo até ~2 cm da borda, encaixe o **cap** e toque **"Reabasteci"**.

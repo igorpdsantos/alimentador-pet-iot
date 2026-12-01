@@ -8,6 +8,10 @@ import { parseTopic, subscriptions, topic } from '../protocol/topics';
 import { errorText } from '../protocol/messages';
 
 export const REQUEST_TIMEOUT_MS = 8000;
+// Comandos que mexem no hardware ou trazem muitos dados: na internet do celular a resposta pode passar de 8 s.
+// Desistir cedo demais fazia o usuário tocar de novo (req_id novo) e servir duas vezes.
+export const SLOW_REQUEST_TIMEOUT_MS = 20000;
+const SLOW_COMMANDS = new Set<string>(['feed', 'calibrate', 'tare_platform', 'tare_bowl', 'history', 'unjam', 'rotor_test', 'empty_hopper', 'calibrate_battery', 'servo_trim']);
 
 export type BrokerConfig = { url: string; username?: string; password?: string };
 export type ConnState = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'error';
@@ -88,7 +92,7 @@ export class FeederClient {
       const timer = setTimeout(() => {
         this.pending.delete(reqId);
         reject(new FeederError('TIMEOUT', errorText('TIMEOUT'), reqId));
-      }, opts.timeoutMs ?? REQUEST_TIMEOUT_MS);
+      }, opts.timeoutMs ?? (SLOW_COMMANDS.has(name) ? SLOW_REQUEST_TIMEOUT_MS : REQUEST_TIMEOUT_MS));
       this.pending.set(reqId, { name, resolve: resolve as (d: unknown) => void, reject, timer });
       this.client!.publish(topic(this.deviceId, 'cmd'), JSON.stringify(buildCommand(name, args, reqId)), { qos: 1 });
     });

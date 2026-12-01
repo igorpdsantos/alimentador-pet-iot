@@ -9,7 +9,7 @@
 | Balança | `bogde/HX711` |
 | JSON | `bblanchon/ArduinoJson` v7 |
 | MQTT | `knolleary/PubSubClient` sobre `WiFiClientSecure` (TLS, porta 8883); buffer 8192 B (páginas do histórico). Publica sempre com QoS 0 (limite da biblioteca); assina `cmd` com QoS 1 |
-| Wi-Fi | `tzapu/WiFiManager` (portal cativo "Alimentador-XXXXXX", **com senha** `PORTAL_PASS`, D21) |
+| Wi-Fi | `tzapu/WiFiManager` (portal cativo "Alimentador-XXXXXX", **com senha** `PORTAL_PASS`, D21). Lista de redes varrida em 2º plano ao abrir o portal (`_preloadwifiscan`/`_asyncScan`, cache `PORTAL_SCAN_CACHE_MS` 20 s) para o "Configurar Wi-Fi" abrir na hora; aceita ponto de acesso de celular em 2,4 GHz (D25). **Queda de Wi-Fi com rede salva não abre o portal**: tenta a rede salva a cada 15 s (`WIFI_RETRY_MS`); o portal só reabre após 10 min sem rede se já conectou (`WIFI_LOST_PORTAL_MS`) ou após 1 min se nunca conectou desde o boot (`WIFI_BOOT_PORTAL_MS`), e fecha sozinho após 120 s sem uso (D26) |
 | Hora | `configTzTime("<-03>3", "a.st1.ntp.br", "pool.ntp.org")` |
 | Persistência | `Preferences` (NVS) para config/calibração; `LittleFS` para histórico |
 
@@ -115,7 +115,16 @@ IDLE → PRECHECK → DESTRAVA → BASELINE → GIRA → ASSENTA → PESA ─┬
 - Se durante a dosagem o peso **cair** > 5 g entre medições → pet comendo: marca `interference = true`
   e continua (o servido é calculado pela soma dos ganhos positivos).
 
-### 4.5 Modos
+### 4.5 Peso da vasilha no status
+
+- A vasilha é lida a cada ~2 s (`BOWL_READ_MS` + ~1 s de leitura); pausa enquanto o app usa `read_scale`.
+- O `food_g` do status fica parado num valor e só muda quando **2 leituras seguidas**, coerentes entre si,
+  saem **±3 g** dele; o novo valor é a média delas (`lib/core/bowl_filter`). Ruído e o pet esbarrando não mexem
+  no número; o status só é publicado quando o valor muda.
+- Depois de servir e de calibrar, a próxima leitura é mostrada direto. A dosagem e o modo `fill_to` usam a
+  leitura real, não a filtrada.
+
+### 4.6 Modos
 
 - `add` (padrão): serve `grams` a mais.
 - `fill_to` (RF11): serve `max(0, grams − ração_atual)`; se já houver ração suficiente, status `SKIPPED_FULL`.
@@ -160,9 +169,34 @@ IDLE → PRECHECK → DESTRAVA → BASELINE → GIRA → ASSENTA → PESA ─┬
 - `device_id = "pf-" + 6 últimos hex do MAC` (ex.: `pf-a1b2c3`).
 - Last Will: `status/online` = `false` (retained). Ao conectar: `true` (retained).
 - Reconexão com backoff 1 s → 60 s. Dosagem e agenda **não dependem** de rede.
-- Wi-Fi em modem sleep (`WiFi.setSleep(true)`).
-- Botão (GPIO 23): clique → serve porção padrão (config `button_grams`, 20 g). BOOT 10 s → apaga Wi-Fi e abre portal.
-- LED (GPIO 22): aceso = ok; piscando lento = sem Wi-Fi; piscando rápido = erro (`NO_FLOW`, bateria).
+- Wi-Fi **sem** modem sleep (`WiFi.setSleep(false)`, D28): com sleep, cada mensagem do broker esperava o beacon do
+  roteador e, no ponto de acesso do celular, isso virava segundos de atraso. No boot: 3 tentativas de 8 s na rede salva
+  antes de abrir o portal. TLS do MQTT com handshake de no máximo 12 s (a biblioteca esperava até 120 s, travando a task).
+- Botão (GPIO 23), com debounce de 40 ms: clique → serve porção padrão (`button_grams`, 20 g); clique **durante** uma
+  refeição → para a refeição; outro clique em menos de 1,5 s é ignorado e só um clique fica na fila (nada de porção
+  dupla). Segurar 3 s → reabasteci. BOOT 10 s → apaga Wi-Fi e abre portal.
+- LED (GPIO 22): aceso = ok; piscando lento = sem Wi-Fi; médio = servindo; rápido = erro (`NO_FLOW`, bateria);
+  **muito rápido por 3 s = refeição recusada** (vasilha ausente, pilhas fracas, balança sem calibrar…). Antes a recusa
+  era silenciosa e parecia que o botão não funcionava.
+
+### 8.1 Controle local (plano B sem internet, D27)
+
+- O ESP32 mantém **sempre** o próprio Wi-Fi `Alimentador-xxxxxx` (mesma senha da etiqueta, `PORTAL_PASS`, até 8
+  celulares), além de entrar na rede salva (modo AP+STA). Quem conecta nele cai numa rede cativa que abre a página de
+  controle (`http://192.168.4.1`). Na rede salva a mesma página fica em `http://<ip>` e `http://pf-xxxxxx.local`.
+- A página (`src/local_web.cpp`, sem nada externo) mostra a vasilha, a refeição em andamento/última, alertas e conexão;
+  serve por peso, para, lê/zera/calibra a balança, tara a vasilha, gira o rotor direto (sem balança) e abre o portal para
+  trocar de rede sem apagar a salva.
+- Fala o **mesmo JSON do contrato** (05-protocolo) por HTTP: `POST /api/cmd` (corpo = comando) → resposta ou
+  `{"req_id","pending":true}`; `GET /api/resp?id=` busca a resposta no cache de req_id; `GET /api/status` (formato próprio
+  da página, não faz parte do contrato). Só os comandos `ping, feed, cancel_feed, read_scale, tare_platform, calibrate,
+  tare_bowl, rotor_test, unjam, refill`; o resto responde "Use o app". Eventos e respostas também saem no MQTT, então o
+  app vê as refeições feitas pela página.
+- Com o portal do WiFiManager aberto, ele assume a porta 80 e o DNS; a página continua em `/controle` e `/api/*` dele.
+  Com celular conectado no AP: o portal não abre/fecha sozinho e a rede salva é tentada só a cada 1 min (cada tentativa
+  varre os canais e derruba o AP por ~2 s).
+- Custo: sem modem sleep e com o AP no ar, o consumo sobe; nas pilhas a autonomia cai. Para desligar o AP fixo,
+  `LOCAL_AP_ALWAYS 0` em `config.h`.
 - **OTA** (`ArduinoOTA`, senha `OTA_PASS`): depois de montado, não é preciso abrir o tubo para regravar. Ao iniciar o OTA o rotor para e a dosagem é cancelada.
 
 ## 9. Configuração de credenciais

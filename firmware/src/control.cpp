@@ -1,4 +1,5 @@
 #include "control.h"
+#include "bowl_filter.h"
 #include <Arduino.h>
 #include "config.h"
 #include "dispenser.h"
@@ -11,6 +12,7 @@
 #include "stats.h"
 #include "state.h"
 #include "storage.h"
+#include "ui.h"
 
 namespace control {
 namespace {
@@ -23,6 +25,7 @@ struct Msg {
 };
 
 QueueHandle_t queue;
+std::atomic<bool> buttonPending{false};  // um clique do botão já está na fila: não enfileira outro
 
 // Liga a máquina de estados da dosagem ao hardware real.
 class HardwareIO : public DispenserIO {
@@ -34,6 +37,10 @@ class HardwareIO : public DispenserIO {
   ScaleReading readStable() override { return scale::readFood(cal_); }
   bool cancelRequested() override { return gCancel; }
   void progress(double servedG) override {
+    {
+      Lock l;
+      g.feedingServedG = servedG;
+    }
     if (millis() - lastProgress_ < PROGRESS_INTERVAL_MS) return;
     lastProgress_ = millis();
     net::publish(Topic::Event, buildFeedProgress(seq_, nowTs(), feedId_, servedG));
@@ -50,8 +57,11 @@ void respondError(const Command& c, const char* code, const char* msg) {
   net::respond(c.reqId, buildError(c.reqId, code, msg));
 }
 
-// Lê a vasilha e atualiza o estado. Devolve a leitura.
-ScaleReading refreshBowl() {
+uint32_t lastLiveReadMs = 0;  // última leitura ao vivo do app (calibração): pausa a leitura da vasilha
+BowlFilter bowlShown;  // valor da vasilha publicado no status (fica numa média; §4.5)
+
+// Lê a vasilha e atualiza o estado. Devolve a leitura real (não filtrada); `fresh` publica essa leitura direto.
+ScaleReading refreshBowl(bool fresh = false) {
   Calibration cal;
   {
     Lock l;
@@ -66,9 +76,11 @@ ScaleReading refreshBowl() {
   bool oldPresent = g.bowlPresent;
   g.platformG = platform;
   g.bowlPresent = scale::bowlPresent(platform, cal);
-  g.foodG = g.bowlPresent ? fmax(0, platform - cal.bowlWeightG) : 0;
-  if (fabs(g.foodG - oldFood) >= 2 || oldPresent != g.bowlPresent) gStatusDirty = true;
-  return {true, raw.stable, g.foodG};
+  double food = g.bowlPresent ? fmax(0, platform - cal.bowlWeightG) : 0;
+  if (fresh || oldPresent != g.bowlPresent) bowlFilterReset(bowlShown);
+  if (bowlFilterUpdate(bowlShown, food, BOWL_DISPLAY_BAND_G, BOWL_DISPLAY_CONFIRM)) g.foodG = bowlShown.shown;
+  if (g.foodG != oldFood || oldPresent != g.bowlPresent) gStatusDirty = true;
+  return {true, raw.stable, food};
 }
 
 bool powerAllowsFeeding() {
@@ -88,7 +100,9 @@ void feed(double grams, FeedMode mode, FeedSource source, uint8_t mealId, const 
     set = g.settings;
   }
   if (!isCalibrated(cal)) {
+    Serial.printf("[disp] refeição de %.0f g recusada: balança não calibrada\n", grams);
     if (c) respondError(*c, "NOT_CALIBRATED", "Calibre a balança antes de servir");
+    ui::signalRefused();
     return;
   }
   {
@@ -103,6 +117,10 @@ void feed(double grams, FeedMode mode, FeedSource source, uint8_t mealId, const 
     respondOk(*c, data);
   }
   gCancel = false;
+  {
+    Lock l;
+    g.feedingServedG = 0;
+  }
   gFeeding = true;
   gStatusDirty = true;
 
@@ -115,7 +133,7 @@ void feed(double grams, FeedMode mode, FeedSource source, uint8_t mealId, const 
   {
     Lock l;
     req.bowlPresent = g.bowlPresent;
-    req.currentFoodG = g.foodG;
+    req.currentFoodG = now.grams;  // leitura real, não o valor mostrado
   }
   req.maxBowlG = set.maxBowlG;
   req.flowGPerMs = cal.flowGPerMs;
@@ -158,12 +176,17 @@ void feed(double grams, FeedMode mode, FeedSource source, uint8_t mealId, const 
       storage::saveCalibration(g.cal);
     }
     storage::saveHopper(g.hopper);
+    g.lastFeed = rec;
+    g.hasLastFeed = true;
   }
+  // Recusou ou deu erro: o LED avisa (quem apertou o botão não vê o app). PARTIAL/CANCELED não são recusa.
+  if (r.status != FeedStatus::Ok && r.status != FeedStatus::Partial && r.status != FeedStatus::Canceled)
+    ui::signalRefused();
   history::appendFeed(rec);
   net::publish(Topic::Event, buildFeedResult(rec));
   gFeeding = false;
   gCancel = false;
-  refreshBowl();
+  refreshBowl(true);  // mostra já o que foi servido
   gStatusDirty = true;
 }
 
@@ -224,6 +247,7 @@ void calibration(const Command& c) {
       data["bowl_weight_g"] = round1(cal.bowlWeightG);
       break;
     case Cmd::ReadScale: {
+      lastLiveReadMs = millis();
       data["raw"] = lround(raw.counts);
       data["grams"] = round1(scale::toPlatformGrams(raw.counts, cal));
       data["stable"] = raw.stable;
@@ -240,12 +264,13 @@ void calibration(const Command& c) {
   }
   monitor::publishConfig();
   respondOk(c, data);
-  refreshBowl();
+  refreshBowl(true);
 }
 
 void handle(const Msg& m) {
   const Command& c = m.cmd;
   if (m.kind == MsgKind::ButtonFeed) {
+    buttonPending = false;
     uint16_t grams;
     {
       Lock l;
@@ -315,7 +340,8 @@ void handle(const Msg& m) {
 void periodic() {
   static uint32_t lastSchedule = 0, lastBowl = 0, lastConsumptionSlot = 0, lastExercise = 0;
   uint32_t ms = millis();
-  if (ms - lastBowl > BOWL_READ_MS || lastBowl == 0) {
+  bool liveReading = lastLiveReadMs && ms - lastLiveReadMs < 3000;
+  if (!liveReading && (ms - lastBowl > BOWL_READ_MS || lastBowl == 0)) {
     lastBowl = ms;
     refreshBowl();
   }
@@ -382,7 +408,8 @@ bool submit(const Command& c) {
 void buttonFeed() {
   static Msg m;
   m.kind = MsgKind::ButtonFeed;
-  if (!gFeeding) xQueueSend(queue, &m, 0);
+  if (gFeeding || buttonPending.exchange(true)) return;  // já servindo ou já na fila: nada de porção dupla
+  if (xQueueSend(queue, &m, 0) != pdTRUE) buttonPending = false;
 }
 
 void buttonRefill() {

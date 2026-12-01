@@ -42,7 +42,7 @@ app/
 
 ### Pareamento (primeiro uso)
 1. Explica: ligar o alimentador, conectar o celular à rede "Alimentador-XXXXXX" (senha na etiqueta, D21), escolher o Wi-Fi da casa
-   no portal (WiFiManager). O portal mostra o `device_id`.
+   (ou o ponto de acesso de um celular, D25) no portal (WiFiManager). O portal mostra o `device_id`.
 2. O QR "2. Abrir o app" da etiqueta abre `…/app/#codigo=pf-xxxxxx-segredo` e o app **conecta sozinho**, sem
    tocar em nada. Sem a etiqueta, o usuário digita o **código do alimentador** `pf-xxxxxx-segredo` (D24), que o
    portal também mostra; onde o navegador tem `BarcodeDetector` dá para ler o QR pela câmera dentro do app.

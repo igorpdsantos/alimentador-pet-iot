@@ -10,7 +10,7 @@ export const ERROR_TEXT: Record<string, string> = {
   SCALE_ERROR: 'A balança não respondeu. Verifique os fios da balança.',
   NOT_CALIBRATED: 'A balança ainda não foi calibrada. Abra Ajustes → Calibrar balança.',
   NO_TIME: 'O alimentador está sem hora certa. Verifique a internet dele.',
-  TIMEOUT: 'O alimentador não respondeu.',
+  TIMEOUT: 'Sem resposta ainda. Pode já ter sido feito: confira antes de repetir.',
   OFFLINE: 'Sem conexão com o alimentador.',
 };
 

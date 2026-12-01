@@ -118,7 +118,8 @@ export const useDevice = create<DeviceState>((set, get) => {
         if (conn === 'connected' && !wasConnected) get().syncHistory();
       },
       onOnline: (online) => {
-        set({ online });
+        // Caiu no meio de uma refeição: o status com feeding=false só viria quando ele voltar.
+        set(online ? { online } : { online, feed: null });
         onlineWaiter?.(online);
       },
       onStatus: (status) => {

@@ -930,7 +930,7 @@ export const PASSOS = [
     rotulos: [{ t: "cap só encaixado (abre para encher)", sel: "Cap_superior", o: [60, 0], segue: "Cap_superior" }, { t: "vasilha inox Ø 140–160, ≤ 60 mm", sel: "Vasilha_inox", o: [-70, 20], segue: "Vasilha_inox" }],
     passos: [
       "Chave desligada → fonte na tomada → liga a chave. LED pisca devagar.",
-      "No celular, conecte na rede **\"Alimentador-XXXXXX\"** com a **senha da etiqueta** e escolha o Wi-Fi da casa.",
+      "No celular, conecte na rede **\"Alimentador-XXXXXX\"** com a **senha da etiqueta** e escolha o Wi-Fi da casa (ou o ponto de acesso do celular, na banda 2,4 GHz).",
       "No app: parear → **calibrar a balança** (plataforma vazia → peso conhecido, ex. pacote de 500 g → vasilha vazia).",
       "**Calibrar a bateria**: meça as pilhas com o multímetro e digite a tensão.",
       "Encha o tubo até ~2 cm da borda, encaixe o **cap** e toque **\"Reabasteci\"**.",

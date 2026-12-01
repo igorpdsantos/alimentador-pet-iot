@@ -79,7 +79,11 @@ const char HTTP_FORM_WIFI[] PROGMEM = "<label class='field'><span>Rede Wi-Fi</sp
   "lize='none' spellcheck='false' placeholder='{v}'></label><label class='field'><span>Senha da rede</span><input"
   " id='p' name='p' maxlength='64' type='password' placeholder='{p}'></label><label class='check'><input type='ch"
   "eckbox' id='showpass' onclick='f()'>Mostrar senha</label><p class='hint'>Toque numa rede acima ou digite o nom"
-  "e. Use a rede de 2,4 GHz: o alimentador não enxerga a de 5 GHz.</p>";
+  "e. Use a rede de 2,4 GHz: o alimentador não enxerga a de 5 GHz.</p><p class='hint'><b>Celular como roteador "
+  "(Acesso Pessoal / ponto de acesso)?</b> iPhone: Ajustes &gt; Acesso Pessoal, ligue <i>Permitir Outros</i> e <i>M"
+  "aximizar Compatibilidade</i> e deixe essa tela aberta. Android: no ponto de acesso, escolha a banda 2,4 GHz. Dep"
+  "ois toque em <i>Procurar redes de novo</i>. Se ainda não aparecer, digite o nome exato do ponto de acesso: ele c"
+  "onecta mesmo fora da lista.</p>";
 const char HTTP_FORM_WIFI_END[]    PROGMEM = "";
 const char HTTP_FORM_STATIC_HEAD[] PROGMEM = "<hr>";
 const char HTTP_FORM_END[] PROGMEM = "<button type='submit'>Salvar e conectar</button></form>";
@@ -90,7 +94,7 @@ const char HTTP_FORM_PARAM[]       PROGMEM = "<br/><input id='{i}' name='{n}' ma
 const char HTTP_SCAN_LINK[] PROGMEM = "<form action='/wifi?refresh=1' method='POST'><button name='refresh' value='1' class='sec'>Procurar redes de no"
   "vo</button></form>";
 const char HTTP_SAVED[] PROGMEM = "<div class='msg S'><strong>Pronto! Conectando ao Wi-Fi…</strong><p>O alimentador vai sair desta rede e entrar "
-  "no Wi-Fi da sua casa. Volte o celular para o seu Wi-Fi e abra o app.</p><p class='hint'>Se a rede do alimentad"
+  "no Wi-Fi escolhido. Volte o celular para a internet (Wi-Fi ou dados móveis) e abra o app.</p><p class='hint'>Se a rede do alimentad"
   "or aparecer de novo daqui a 1 minuto, a senha estava errada: conecte nela e tente outra vez.</p></div>";
 const char HTTP_PARAMSAVED[] PROGMEM = "<div class='msg S'>Salvo</div>";
 const char HTTP_END[]              PROGMEM = "</div></body></html>";
@@ -268,7 +272,7 @@ const char S_NA[] PROGMEM = "Desconhecido";
 const char S_passph[]             PROGMEM = "********";
 const char S_titlewifisaved[] PROGMEM = "Wi-Fi salvo";
 const char S_titlewifisettings[] PROGMEM = "Ajustes salvos";
-const char S_titlewifi[] PROGMEM = "Escolha a rede da sua casa";
+const char S_titlewifi[] PROGMEM = "Escolha a rede Wi-Fi";
 const char S_titleinfo[] PROGMEM = "Informações";
 const char S_titleparam[] PROGMEM = "Ajustes";
 const char S_titleparamsaved[] PROGMEM = "Ajustes salvos";

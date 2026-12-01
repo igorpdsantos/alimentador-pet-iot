@@ -1,8 +1,10 @@
-"""Gera a etiqueta do alimentador para imprimir e colar (D21, D24).
+"""Gera a etiqueta do alimentador e os adesivos do tubo para imprimir e colar (D21, D24).
 
 A etiqueta tem dois QR codes que a câmera do celular lê direto:
   1. Wi-Fi: conecta na rede de configuração "Alimentador-xxxxxx" (senha PORTAL_PASS);
   2. App: abre o app já com o código de pareamento pf-xxxxxx-segredo preenchido.
+
+Na mesma folha A4: adesivos decorativos para o tubo de PVC (Ø 101,6 mm, volta de 319 mm), nas cores do app.
 
 As senhas vêm de firmware/include/secrets.h. A saída (tools/etiqueta/saida/) fica fora do git:
 quem tem a etiqueta controla o alimentador.
@@ -33,6 +35,77 @@ LOGO = ("<svg viewBox='0 0 512 512' aria-hidden='true'><rect width='512' height=
         "<g fill='#f6f3ee'><ellipse cx='190' cy='168' rx='38' ry='48'/><ellipse cx='322' cy='168' rx='38' ry='48'/>"
         "<ellipse cx='118' cy='262' rx='34' ry='42'/><ellipse cx='394' cy='262' rx='34' ry='42'/>"
         "<path d='M256 236c-62 0-104 78-104 118 0 38 40 50 104 50s104-12 104-50c0-40-42-118-104-118z'/></g></svg>")
+
+
+# Cores do app (app/src/theme.css)
+TEAL, CREAM, INK, FOOD, FOOD_SOFT = "#0d6b5f", "#f6f3ee", "#1f2421", "#b45309", "#fbecd9"
+PAW = ("<ellipse cx='190' cy='168' rx='38' ry='48'/><ellipse cx='322' cy='168' rx='38' ry='48'/>"
+       "<ellipse cx='118' cy='262' rx='34' ry='42'/><ellipse cx='394' cy='262' rx='34' ry='42'/>"
+       "<path d='M256 236c-62 0-104 78-104 118 0 38 40 50 104 50s104-12 104-50c0-40-42-118-104-118z'/>")
+
+
+def paw(x, y, size, color, rot=0):
+    """Patinha (viewBox 512) posicionada em mm dentro de um SVG em mm."""
+    k = size / 512
+    return (f"<g transform='translate({x} {y}) rotate({rot} {size / 2} {size / 2}) scale({k})' fill='{color}'>{PAW}</g>")
+
+
+def sticker(x, y, w, h, inner, cut=True):
+    """Adesivo em (x, y) mm da página, com contorno tracejado de corte."""
+    border = "outline:0.25mm dashed #9aa19d;outline-offset:1.2mm;" if cut else ""
+    return (f"<svg class='st' style='left:{x}mm;top:{y}mm;width:{w}mm;height:{h}mm;{border}' "
+            f"viewBox='0 0 {w} {h}'>{inner}</svg>")
+
+
+def adesivos_html() -> str:
+    """Adesivos do tubo, posicionados em volta da etiqueta (que fica em 0,0 com 95 × 64 mm)."""
+    F = "font-family:-apple-system,Helvetica Neue,Arial,sans-serif"
+    out = []
+    # Selo redondo, ao lado da etiqueta
+    d = 64; r = d / 2
+    out.append(sticker(108, 0, d, d,
+        f"<defs><path id='arc' d='M {r} {r} m -23.5 0 a 23.5 23.5 0 1 1 47 0 a 23.5 23.5 0 1 1 -47 0'/></defs>"
+        f"<circle cx='{r}' cy='{r}' r='{r}' fill='{TEAL}'/>"
+        f"<circle cx='{r}' cy='{r}' r='{r-2.2}' fill='none' stroke='{CREAM}' stroke-width='0.6'/>"
+        f"<circle cx='{r}' cy='{r}' r='17.5' fill='{CREAM}'/>" + paw(r - 12.5, r - 13.5, 25, TEAL)
+        + f"<text fill='{CREAM}' style='{F};font-weight:800;font-size:4.6px'>"
+          f"<textPath href='#arc' textLength='146' lengthAdjust='spacing'>ALIMENTADOR DE PET • SISTEMAS AUTOMATIZADOS •</textPath></text>", cut=False))
+    # Faixa vertical (frente do tubo, acima da bica)
+    w, h = 36, 188
+    out.append(sticker(0, 74, w, h,
+        f"<rect width='{w}' height='{h}' rx='6' fill='{TEAL}'/>"
+        f"<rect x='2' y='2' width='{w-4}' height='{h-4}' rx='4.5' fill='none' stroke='{CREAM}' stroke-width='0.6' opacity='.6'/>"
+        + paw(8, 7, 20, CREAM)
+        + f"<text transform='translate(23 33) rotate(90)' fill='{CREAM}' style='{F};font-weight:800;font-size:13.5px'>Alimentador de Pet</text>"
+        + f"<text transform='translate(11 33) rotate(90)' fill='{CREAM}' opacity='.85' style='{F};font-weight:600;font-size:5.2px;letter-spacing:.6px'>DOSE POR PESO · IoT · ESP32</text>"
+        + paw(13, 158, 10, FOOD_SOFT, 10) + paw(9, 171, 8, FOOD_SOFT, -12)))
+    # Balão, lema e ossinho
+    out.append(sticker(46, 74, 60, 36,
+        f"<path d='M5 2h50a3 3 0 0 1 3 3v20a3 3 0 0 1-3 3H22l-9 7 2-7H5a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3z' fill='{CREAM}' stroke='{TEAL}' stroke-width='1.2'/>"
+        f"<text x='30' y='16.5' text-anchor='middle' fill='{TEAL}' style='{F};font-weight:800;font-size:6.6px'>Hora de comer!</text>"
+        + paw(46, 19, 7, FOOD), cut=False))
+    out.append(sticker(114, 76, 64, 14,
+        f"<rect width='64' height='14' rx='7' fill='{FOOD}'/>"
+        f"<text x='32' y='8.6' text-anchor='middle' fill='{CREAM}' style='{F};font-weight:700;font-size:4.5px'>Dose certa, na hora certa</text>", cut=False))
+    bone = (f"<g fill='{FOOD}'><circle cx='6' cy='5.5' r='4.5'/><circle cx='6' cy='12.5' r='4.5'/>"
+            f"<circle cx='34' cy='5.5' r='4.5'/><circle cx='34' cy='12.5' r='4.5'/><rect x='5' y='5' width='30' height='8' rx='2'/></g>")
+    out.append(sticker(114, 96, 40, 18, bone, cut=False))
+    out.append(sticker(160, 95, 20, 20, paw(0, 0, 20, TEAL, 15), cut=False))
+    # Trilha de patinhas (subindo pelo tubo)
+    for row in range(2):
+        for col in range(5):
+            color = TEAL if (row + col) % 2 == 0 else FOOD
+            out.append(sticker(46 + col * 27, 120 + row * 26, 22, 22, paw(0, 0, 22, color, -12 if col % 2 else 12), cut=False))
+    # Anéis do topo e da base: cada volta (319 mm) em 3 pedaços de 108 mm (sobra ~5 mm de emenda)
+    sw, sh = 108, 12
+    ring = (f"<rect width='{sw}' height='{sh}' fill='{TEAL}'/>"
+            f"<rect width='{sw}' height='1.4' fill='{FOOD}'/><rect y='{sh-1.4}' width='{sw}' height='1.4' fill='{FOOD}'/>"
+            + "".join(paw(3 + i * 12, 2.6, 6.8, CREAM, 90) for i in range(9)))
+    for i in range(6):
+        out.append(sticker(46, 175 + i * 15, sw, sh, ring))
+    for i in range(3):
+        out.append(sticker(162, 177 + i * 28, 17, 17, paw(0, 0, 17, FOOD if i % 2 else TEAL, 10 - i * 12), cut=False))
+    return "".join(out)
 
 
 def read_define(text: str, name: str) -> str:
@@ -88,9 +161,16 @@ body {{ margin: 0; font: 9pt/1.3 -apple-system, "Helvetica Neue", Arial, sans-se
 .kv code {{ font: 600 7.5pt ui-monospace, Menlo, monospace; color: #1f2421; word-break: break-all; }}
 .foot {{ font-size: 6.5pt; color: #5b625d; text-align: center; }}
 @media print {{ .instr {{ display: none; }} }}
+.sheet {{ position: relative; width: 180mm; height: 266mm; }}
+.label {{ position: absolute; left: 0; top: 0; }}
+.st {{ position: absolute; overflow: visible; }}
 </style></head><body>
-<p class="instr">Imprima em tamanho real (100%, sem "ajustar à página"), recorte na linha tracejada e cole no
-alimentador. Guarde uma cópia: quem tem esta etiqueta controla o alimentador.</p>
+<p class="instr">Imprima em tamanho real (100%, sem "ajustar à página"), de preferência em papel adesivo (vinil
+fosco resiste melhor). A etiqueta (canto de cima) recorta na linha tracejada; guarde uma cópia, quem tem
+ela controla o alimentador. Adesivos do tubo: recorte rente ao desenho (tracejado nos retangulares). Anéis: três
+pedaços fecham a volta do cano (319 mm), um anel no topo e outro na base. Faixa vertical na frente, acima da
+bica (a janela da bica fica entre 14 e 20 cm de altura). Nada colado na bica nem perto da vasilha.</p>
+<div class="sheet">
 <div class="label">
   <div class="top">{LOGO}<b>Alimentador de Pet</b><span>{e(device_id)}</span></div>
   <div class="cols">
@@ -106,6 +186,8 @@ alimentador. Guarde uma cópia: quem tem esta etiqueta controla o alimentador.</
     </div>
   </div>
   <div class="foot">Aponte a câmera do celular. Não divulgue: o código dá acesso ao alimentador.</div>
+</div>
+{adesivos_html()}
 </div>
 </body></html>
 """

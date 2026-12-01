@@ -25,6 +25,10 @@ struct DeviceState {
   // Alertas que só a task de controle sabe (NO_FLOW, reservatório vazio)
   bool noFlow;
   bool hopperEmpty;
+  // Para a página local (§8.1): última refeição e quanto já caiu na refeição em andamento
+  bool hasLastFeed;
+  FeedRecord lastFeed;
+  double feedingServedG;
 };
 
 extern DeviceState g;

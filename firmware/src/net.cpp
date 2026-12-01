@@ -1,6 +1,7 @@
 #include "net.h"
 #include <Arduino.h>
 #include <ArduinoOTA.h>
+#include <ESPmDNS.h>
 #include <PubSubClient.h>
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
@@ -11,6 +12,7 @@
 #include "storage.h"
 #include "config.h"
 #include "control.h"
+#include "local_web.h"
 #include "monitor.h"
 #include "req_cache.h"
 #include "secrets.h"
@@ -45,10 +47,17 @@ PubSubClient mqtt(tls);
 QueueHandle_t outQueue;
 ReqCache reqCache;
 SemaphoreHandle_t cacheMutex;
+SemaphoreHandle_t dispatchMutex;  // dispatch() é chamado pela task de rede (MQTT) e pela da página local
 std::atomic<bool> portalRequested{false};
+std::atomic<bool> wifiPortalRequested{false};  // "Trocar rede Wi-Fi" da página local (não apaga a rede salva)
+char apName[32];
+bool apReady = false;  // Wi-Fi local configurado (o portal do WiFiManager reconfigura o AP ao abrir/fechar)
 bool timeConfigured = false;
 bool otaStarted = false;
 uint32_t backoffMs = 1000, nextAttempt = 0;
+// Wi-Fi fora do ar: desde quando (0 = conectado ou portal aberto) e próxima tentativa de reconectar
+uint32_t wifiDownSince = 0, nextWifiRetry = 0;
+bool wifiEverUp = false;
 uint32_t rebootAt = 0;
 
 std::string topic(const char* suffix) { return std::string("petfeeder/") + g.deviceId + "/" + suffix; }
@@ -122,41 +131,87 @@ std::string handleLocal(const Command& c) {
   }
 }
 
-void onMessage(char* t, uint8_t* payload, unsigned int len) {
-  static Command cmd;  // grande demais para a pilha; só esta task usa
+// Comandos que a página local pode mandar. Agenda, ajustes, histórico, reboot e ajustes finos ficam só no app.
+bool localAllowed(Cmd c) {
+  switch (c) {
+    case Cmd::Ping: case Cmd::Feed: case Cmd::CancelFeed: case Cmd::TarePlatform: case Cmd::Calibrate:
+    case Cmd::TareBowl: case Cmd::ReadScale: case Cmd::RotorTest: case Cmd::Unjam: case Cmd::Refill:
+      return true;
+    default:
+      return false;
+  }
+}
+
+// Valida e executa um comando do contrato, venha do MQTT ou da página local. Toda resposta passa por
+// respond() (cache de req_id + tópico resp), então a página busca a resposta no cache e o app vê os eventos.
+void dispatch(const char* json, size_t len, bool fromMqtt, std::string* reqIdOut) {
+  static Command cmd;  // grande demais para a pilha; protegido por dispatchMutex
+  xSemaphoreTake(dispatchMutex, portMAX_DELAY);
   Settings current;
   {
     Lock l;
     current = g.settings;
   }
-  ParseResult pr = parseCommand((const char*)payload, len, current, cmd);
+  ParseResult pr = parseCommand(json, len, current, cmd);
   if (!pr.hasReqId) {
     Serial.println("[net] comando sem req_id descartado");
+    xSemaphoreGive(dispatchMutex);
     return;
   }
+  if (reqIdOut) *reqIdOut = cmd.reqId;
   std::string cached;
   xSemaphoreTake(cacheMutex, portMAX_DELAY);
   ReqCache::Lookup seen = reqCache.check(cmd.reqId, cached);
   xSemaphoreGive(cacheMutex);
   if (seen == ReqCache::Lookup::Done) {  // reenvio: responde igual e não executa de novo
-    mqtt.publish(topic("resp").c_str(), cached.c_str());
-    return;
-  }
-  if (seen == ReqCache::Lookup::Pending) return;
-  if (!pr.ok) {
+    if (fromMqtt) mqtt.publish(topic("resp").c_str(), cached.c_str());
+  } else if (seen == ReqCache::Lookup::Pending) {
+    // já em execução: a resposta sai quando terminar
+  } else if (!pr.ok) {
     respond(cmd.reqId, buildError(cmd.reqId, pr.error, pr.msg));
-    return;
-  }
-  Serial.printf("[net] cmd %s (%s)\n", cmdName(cmd.cmd), cmd.reqId);
-  if (cmdNeedsHardware(cmd.cmd)) {
-    if (gFeeding) {
-      respond(cmd.reqId, buildError(cmd.reqId, "BUSY", "Já há uma refeição em andamento"));
-    } else if (!control::submit(cmd)) {
-      respond(cmd.reqId, buildError(cmd.reqId, "BUSY", "Alimentador ocupado"));
+  } else if (!fromMqtt && !localAllowed(cmd.cmd)) {
+    respond(cmd.reqId, buildError(cmd.reqId, "INVALID_ARGS", "Use o app para este comando"));
+  } else {
+    Serial.printf("[net] cmd %s (%s)%s\n", cmdName(cmd.cmd), cmd.reqId, fromMqtt ? "" : " [local]");
+    if (cmdNeedsHardware(cmd.cmd)) {
+      if (gFeeding) {
+        respond(cmd.reqId, buildError(cmd.reqId, "BUSY", "Já há uma refeição em andamento"));
+      } else if (!control::submit(cmd)) {
+        respond(cmd.reqId, buildError(cmd.reqId, "BUSY", "Alimentador ocupado"));
+      }
+    } else {
+      respond(cmd.reqId, handleLocal(cmd));
     }
-    return;
   }
-  respond(cmd.reqId, handleLocal(cmd));
+  xSemaphoreGive(dispatchMutex);
+}
+
+void onMessage(char*, uint8_t* payload, unsigned int len) { dispatch((const char*)payload, len, true, nullptr); }
+
+// Wi-Fi próprio do alimentador (plano B sem internet, specs/04-firmware.md §8.1): sempre no ar, mesma senha
+// da etiqueta, página de controle em 192.168.4.1. Quando o portal do WiFiManager está aberto, o AP é dele.
+void ensureLocalAp() {
+#if LOCAL_AP_ALWAYS
+  static uint32_t nextTry = 0;
+  if (apReady && (WiFi.getMode() & WIFI_MODE_AP)) return;
+  if ((int32_t)(millis() - nextTry) < 0) return;
+  nextTry = millis() + 5000;  // se o AP não subir, tenta de novo em 5 s (não a cada volta do laço)
+  WiFi.mode(WIFI_AP_STA);
+  int ch = WiFi.status() == WL_CONNECTED ? WiFi.channel() : 1;  // com a rede conectada, o AP fica no canal dela
+  if (WiFi.softAP(apName, PORTAL_PASS, ch, 0, LOCAL_AP_MAX_CLIENTS)) {
+    Serial.printf("[net] Wi-Fi local %s no ar: http://192.168.4.1\n", apName);
+    apReady = true;
+  }
+  WiFi.setSleep(false);
+#endif
+}
+
+// Abre o portal de configuração (o WiFiManager assume a porta 80 e o DNS; a página local para antes).
+void openPortal() {
+  localweb::stopAndWait();
+  apReady = false;
+  wifiDownSince = 0;  // ao fechar o portal, a contagem recomeça
+  wm.startConfigPortal(apName, PORTAL_PASS);
 }
 
 void onConnected() {
@@ -195,7 +250,8 @@ void onWifiUp() {
       gCancel = true;  // nunca regravar com o rotor girando
       rotor::stop();
     });
-    ArduinoOTA.begin();
+    ArduinoOTA.begin();  // também sobe o mDNS: http://pf-xxxxxx.local
+    MDNS.addService("http", "tcp", 80);
     otaStarted = true;
   }
 }
@@ -215,12 +271,15 @@ void drainOutQueue() {
 void begin() {
   outQueue = xQueueCreate(24, sizeof(OutMsg));
   cacheMutex = xSemaphoreCreateMutex();
+  dispatchMutex = xSemaphoreCreateMutex();
   WiFi.mode(WIFI_STA);
   uint8_t mac[6];
   WiFi.macAddress(mac);
   snprintf(g.deviceId, sizeof(g.deviceId), "pf-%02x%02x%02x", mac[3], mac[4], mac[5]);
   Serial.printf("[net] device_id %s\n", g.deviceId);
   tls.setCACert(CA_CERT);
+  tls.setHandshakeTimeout(MQTT_TLS_HANDSHAKE_S);
+  mqtt.setSocketTimeout(MQTT_SOCKET_TIMEOUT_S);
   mqtt.setServer(MQTT_HOST, MQTT_PORT);
   mqtt.setBufferSize(MQTT_BUFFER_SIZE);
   mqtt.setKeepAlive(30);
@@ -228,8 +287,8 @@ void begin() {
 }
 
 void task(void*) {
-  char ap[32];
-  snprintf(ap, sizeof(ap), "Alimentador-%s", g.deviceId + 3);
+  const char* ap = apName;
+  snprintf(apName, sizeof(apName), "Alimentador-%s", g.deviceId + 3);
   // Portal com o visual do app (textos e estilo em include/wm_strings_pt.h). O título vira o cartão
   // "Código do alimentador" da página inicial, que o usuário digita no app para parear.
   wm.setCustomHeadElement(PF_PORTAL_HEADER);
@@ -238,29 +297,71 @@ void task(void*) {
   wm.setTitle(pairCode);
   std::vector<const char*> menu = {"wifi"};
   wm.setMenu(menu);
+  // Página de controle local também dentro do portal (mesmas rotas /controle e /api/*)
+  wm.setWebServerCallback([] { localweb::addRoutes(*wm.server, false); });
   wm.setShowInfoUpdate(false);  // atualização só por OTA com senha
   wm.setShowInfoErase(false);
+  // Varredura das redes em segundo plano assim que o portal abre (e de novo ao abrir a página
+  // inicial, se estiver velha): o "Configurar Wi-Fi" abre na hora com a lista pronta, em vez de
+  // travar ~3-4 s varrendo os 13 canais. Campos públicos do WiFiManager 2.0.17, sem setter.
+  wm._preloadwifiscan = true;
+  wm._asyncScan = true;
+  wm._scancachetime = PORTAL_SCAN_CACHE_MS;
   wm.setConfigPortalBlocking(false);  // agenda e dosagem continuam sem rede
   wm.setConfigPortalTimeout(PORTAL_TIMEOUT_S);
+  wm.setAPClientCheck(true);  // com celular conectado no Wi-Fi do alimentador, o portal não fecha sozinho
+  wm.setConnectTimeout(WIFI_BOOT_CONNECT_S);
+  wm.setConnectRetries(WIFI_BOOT_RETRIES);  // 3 × 8 s: a 1ª associação do ESP32 falha às vezes; a 2ª entra
   wm.autoConnect(ap, PORTAL_PASS);  // rede de configuração com senha (WPA2), impressa na etiqueta
-  WiFi.setSleep(true);
+  // Sem economia de energia no rádio: com ela, cada mensagem do broker espera o próximo beacon do roteador
+  // (no ponto de acesso do celular isso virava segundos de atraso nos dois sentidos).
+  WiFi.setSleep(false);
 
   for (;;) {
     wm.process();
+    bool portalActive = wm.getConfigPortalActive();
+    if (portalActive) {
+      apReady = false;
+    } else {
+      ensureLocalAp();
+      localweb::setEnabled(true);
+    }
+    if (wifiPortalRequested.exchange(false) && !portalActive) {
+      Serial.println("[net] abrindo o portal (pedido pela página local)");
+      openPortal();
+    }
     if (portalRequested.exchange(false)) {
       Serial.println("[net] apagando Wi-Fi e abrindo portal");
       wm.resetSettings();
       ESP.restart();
     }
     if (WiFi.status() == WL_CONNECTED) {
+      wifiDownSince = 0;
+      wifiEverUp = true;
       onWifiUp();
       ArduinoOTA.handle();
       if (!mqtt.connected()) connectMqtt();
       mqtt.loop();
-    } else if (!wm.getConfigPortalActive() && millis() > nextAttempt) {
-      // Portal expirou sem rede salva: tenta de novo mais tarde
-      wm.startConfigPortal(ap, PORTAL_PASS);
-      nextAttempt = millis() + MQTT_BACKOFF_MAX_MS;
+    } else if (!wm.getConfigPortalActive()) {
+      // Sem Wi-Fi e sem portal (D26). Com rede salva, insiste nela: abrir o portal desliga a
+      // tentativa de reconexão do WiFiManager, e o ponto de acesso do celular que voltou nunca
+      // era encontrado. O portal só reabre depois de um bom tempo sem rede (ou BOOT 10 s).
+      uint32_t now = millis();
+      if (!wifiDownSince) wifiDownSince = now;
+      bool saved = wm.getWiFiIsSaved();
+      // Celular usando a página local: cada tentativa varre os canais e derruba o AP por ~2 s; tenta menos.
+      bool apInUse = WiFi.softAPgetStationNum() > 0;
+      if (saved && (int32_t)(now - nextWifiRetry) >= 0) {
+        Serial.println("[net] Wi-Fi fora, tentando reconectar na rede salva");
+        if (!(WiFi.getMode() & WIFI_MODE_STA)) WiFi.mode(LOCAL_AP_ALWAYS ? WIFI_AP_STA : WIFI_STA);
+        WiFi.begin();
+        nextWifiRetry = now + (apInUse ? WIFI_RETRY_AP_BUSY_MS : WIFI_RETRY_MS);
+      }
+      uint32_t waitPortal = !saved ? 0 : wifiEverUp ? WIFI_LOST_PORTAL_MS : WIFI_BOOT_PORTAL_MS;
+      if (now - wifiDownSince >= waitPortal && !apInUse) {
+        Serial.println("[net] sem Wi-Fi há tempo demais, abrindo o portal");
+        openPortal();
+      }
     }
     drainOutQueue();
     if (rebootAt && millis() > rebootAt) ESP.restart();
@@ -269,6 +370,42 @@ void task(void*) {
 }
 
 bool mqttConnected() { return mqtt.connected(); }
+
+Info info() {
+  Info i;
+  i.wifi = WiFi.status() == WL_CONNECTED;
+  if (i.wifi) {
+    i.ssid = WiFi.SSID().c_str();
+    i.ip = WiFi.localIP().toString().c_str();
+    i.rssi = WiFi.RSSI();
+  }
+  i.mqtt = mqtt.connected();
+  i.portal = wm.getConfigPortalActive();
+  i.ap = apName;
+  i.apClients = WiFi.softAPgetStationNum();
+  return i;
+}
+
+std::string localCommand(const char* json, size_t len) {
+  std::string reqId, out;
+  dispatch(json, len, false, &reqId);
+  if (reqId.empty()) return buildError("", "INVALID_ARGS", "Comando inválido");
+  if (localResponse(reqId.c_str(), out)) return out;
+  JsonDocument d;
+  d["req_id"] = reqId;
+  d["pending"] = true;
+  serializeJson(d, out);
+  return out;
+}
+
+bool localResponse(const char* reqId, std::string& out) {
+  xSemaphoreTake(cacheMutex, portMAX_DELAY);
+  bool done = reqCache.peek(reqId, out) == ReqCache::Lookup::Done;
+  xSemaphoreGive(cacheMutex);
+  return done;
+}
+
+void requestWifiPortal() { wifiPortalRequested = true; }
 bool wifiConnected() { return WiFi.status() == WL_CONNECTED; }
 int rssi() { return wifiConnected() ? WiFi.RSSI() : 0; }
 

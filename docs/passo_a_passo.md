@@ -287,7 +287,7 @@ entre as patas; a plataforma da balança não encosta em nenhuma pata; o aliment
 ## Fase 9 — Ligar, calibrar e testar (40 min)
 
 1. Chave desligada → fonte na tomada → liga a chave. LED do pedestal pisca devagar (sem Wi-Fi).
-2. Conecte o celular na rede **"Alimentador-XXXXXX"** com a **senha da etiqueta** (`PORTAL_PASS`) e escolha o Wi-Fi da casa.
+2. Conecte o celular na rede **"Alimentador-XXXXXX"** com a **senha da etiqueta** (`PORTAL_PASS`) e escolha o Wi-Fi da casa (ou o ponto de acesso do celular, na banda 2,4 GHz).
 3. No app: parear → **calibrar a balança** (plataforma vazia → peso conhecido → vasilha vazia).
 4. **Calibrar a bateria** com o multímetro (tensão das pilhas).
 5. Coloque a vasilha, encha o reservatório (Fase 10) e faça **5 refeições de 20 g**, conferindo no app.
@@ -302,5 +302,22 @@ entre as patas; a plataforma da balança não encosta em nenhuma pata; o aliment
 1. Encha o tubo com ração até ~2 cm da borda e encaixe o **cap**.
 2. No app, toque **"Reabasteci"**.
 3. Programe os horários.
+
+### Sem internet: controle pelo Wi-Fi do próprio alimentador (plano B)
+
+O alimentador mantém **sempre** o Wi-Fi **"Alimentador-XXXXXX"** (senha da etiqueta). Se a internet ou o app falharem:
+
+1. No celular, conecte nesse Wi-Fi. A página de controle abre sozinha; se não abrir, acesse **http://192.168.4.1**.
+   Se o celular avisar "sem internet", escolha **continuar conectado / usar sem internet**.
+2. Dá para servir por peso, parar, ler/zerar/calibrar a balança e girar o rotor direto (sem balança). Até 8 celulares
+   ao mesmo tempo.
+3. Quem estiver na mesma rede que o alimentador também acessa pelo endereço que aparece em "Conexão" (ou `http://pf-XXXXXX.local`).
+
+**LED do pedestal:** aceso = ok · lento = sem Wi-Fi · médio = servindo · rápido = erro · **muito rápido por 3 s = o botão
+foi ouvido, mas a refeição foi recusada** (vasilha ausente, pilhas fracas, balança sem calibrar). Clique durante uma
+refeição = para.
+
+**Balança:** depois de um peso grande ou de apertar a plataforma, ela leva **1–2 min** para voltar ao zero. Zere e calibre
+com ela parada há pelo menos 30 s, com o peso **no centro**.
 
 Uso diário, limpeza, troca de pilhas e problemas: `docs/montagem.md` §9–11.
