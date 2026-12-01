@@ -18,5 +18,7 @@ Raw readLive(const Calibration& cal);  // 3 leituras, 1 tentativa (~0,3 s) para 
 double toPlatformGrams(double counts, const Calibration& cal);
 // Leitura para a dosagem: ração na vasilha (descontada a tara da vasilha).
 ScaleReading readFood(const Calibration& cal);
+// Igual, com a leitura rápida (3 amostras, ~0,3 s): só para saber se caiu algo entre um bolso e outro.
+ScaleReading readFoodQuick(const Calibration& cal);
 bool bowlPresent(double platformG, const Calibration& cal);
 }  // namespace scale

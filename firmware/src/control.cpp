@@ -42,6 +42,11 @@ class HardwareIO : public DispenserIO {
     log(0, false, 0, r.ok ? r.grams : -9999);
     return r;
   }
+  ScaleReading readQuick() override {
+    ScaleReading r = scale::readFoodQuick(cal_);
+    log(0, true, 0, r.ok ? r.grams : -9999);  // no registro: pesagem com "lento"=1 é a rápida
+    return r;
+  }
   bool cancelRequested() override { return gCancel; }
   void progress(double servedG) override {
     {

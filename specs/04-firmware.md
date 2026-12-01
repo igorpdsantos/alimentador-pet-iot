@@ -86,6 +86,9 @@ IDLE → PRECHECK → DESTRAVA → BASELINE → GIRA → ASSENTA → PESA ─┬
 ### 4.2 Tempo de giro
 
 - `vazao` (g/ms de giro) aprendida por média móvel (α = 0,3), salva em NVS; inicial 0,01 g/ms (ajustar em T-VAZ).
+- **Sem pausa à toa** (pedido do grupo, 01/12/2026): depois de cada bolso, 200 ms e uma pesagem rápida (3 leituras,
+  ~0,3 s). Nada caiu → gira o próximo bolso na hora. Só quando cai ração (ou a vasilha perde > 5 g: pet comendo) faz a
+  pesagem completa (10 leituras), que é a que conta para a meta.
 - **Sacode antes de cada bolso** (01/12/2026): recua 300 ms + avança 300 ms (volta ao mesmo ponto) e só então gira o
   bolso. Medido: girando só para frente os bolsos passavam vazios (4 voltas soltaram 16 g); com o vai e volta, 7 e 13,5 g
   por bolso. Sem recuo de alívio no fim (desalinhava o bolso da refeição seguinte).

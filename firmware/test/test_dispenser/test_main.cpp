@@ -24,6 +24,7 @@ struct FakeIO : DispenserIO {
   int petEatsAtPulse = -1;
   double lastProgress = -1;
   uint32_t maxContinuousMs = 0;
+  int fullReads = 0;       // pesagens completas (as rápidas não contam)
 
   uint32_t nowMs() override { return t; }
   void rotor(RotorDir dir, bool slow, uint16_t ms) override {
@@ -45,7 +46,12 @@ struct FakeIO : DispenserIO {
   void waitMs(uint16_t ms) override { t += ms; }
   ScaleReading readStable() override {
     t += 1000;
+    fullReads++;
     return {!scaleBroken, true, bowl};
+  }
+  ScaleReading readQuick() override {
+    t += 300;
+    return {!scaleBroken, false, bowl};
   }
   bool cancelRequested() override { return cancelAfterPulses >= 0 && forwardPulses >= cancelAfterPulses; }
   void progress(double g) override { lastProgress = g; }
@@ -112,6 +118,15 @@ void test_dry_pockets_before_food_are_not_no_flow() {
   FeedResult r = runFeed(req(30), io);
   TEST_ASSERT_EQUAL(FeedStatus::Ok, r.status);
   TEST_ASSERT_FLOAT_WITHIN(feedTolerance(30), 30, r.servedG);
+}
+
+void test_dry_pockets_skip_the_full_weighing() {
+  // Pedido do grupo: bolso que não soltou nada → gira o próximo na hora, sem a pesagem completa (~1 s).
+  FakeIO io;
+  io.dryPockets = 6;
+  FeedResult r = runFeed(req(30), io);
+  TEST_ASSERT_EQUAL(FeedStatus::Ok, r.status);
+  TEST_ASSERT_TRUE(io.fullReads < (int)r.pulses + 2);  // completas só na base, nos ganhos e no final
 }
 
 void test_jam_is_cleared_by_reversing() {
@@ -254,6 +269,7 @@ int main() {
   RUN_TEST(test_precheck_failures);
   RUN_TEST(test_empty_hopper_gives_no_flow);
   RUN_TEST(test_dry_pockets_before_food_are_not_no_flow);
+  RUN_TEST(test_dry_pockets_skip_the_full_weighing);
   RUN_TEST(test_jam_is_cleared_by_reversing);
   RUN_TEST(test_permanent_jam);
   RUN_TEST(test_partial_when_hopper_runs_out);

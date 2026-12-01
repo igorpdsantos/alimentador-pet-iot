@@ -13,6 +13,7 @@ constexpr double MIN_SERVE_G = 3.0;          // fill_to com menos que isso = SKI
 constexpr uint16_t PULSE_MIN_MS = 400;     // medido na placa: pulsos de 120–400 ms soltavam 1 grão ou nada
 constexpr uint16_t PULSE_MAX_MS = 1500;
 constexpr uint16_t SETTLE_MS = 500;
+constexpr uint16_t QUICK_SETTLE_MS = 200;    // depois do bolso, antes da pesagem rápida (grão terminar de cair)
 constexpr uint16_t LOOSEN_MS = 250;
 constexpr uint16_t UNJAM_REVERSE_MS = 600;
 constexpr uint16_t RELIEF_MS = 150;
@@ -41,6 +42,8 @@ struct DispenserIO {
   virtual void rotor(RotorDir dir, bool slow, uint16_t ms) = 0;
   virtual void waitMs(uint16_t ms) = 0;
   virtual ScaleReading readStable() = 0;
+  // Pesagem rápida (~0,3 s, menos precisa) só para saber se caiu algo; sem ganho, gira o próximo bolso na hora.
+  virtual ScaleReading readQuick() { return readStable(); }
   virtual bool cancelRequested() = 0;
   virtual void progress(double servedG) = 0;
 };

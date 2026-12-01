@@ -81,9 +81,19 @@ FeedResult runFeed(const FeedRequest& req, DispenserIO& io) {
       io.rotor(RotorDir::Forward, false, pocketMs);
     }
     r.pulses++;
-    io.waitMs(SETTLE_MS);
-    ScaleReading now = io.readStable();
-    if (!now.ok) { r.status = FeedStatus::ScaleError; break; }
+    // Pesagem rápida primeiro: se nada caiu, nem espera a pesagem completa (gira o próximo bolso na hora).
+    io.waitMs(QUICK_SETTLE_MS);
+    ScaleReading quick = io.readQuick();
+    if (!quick.ok) { r.status = FeedStatus::ScaleError; break; }
+    ScaleReading now = quick;
+    double qd = quick.grams - last;
+    if (qd >= NO_GAIN_G || qd <= -INTERFERENCE_DROP_G) {  // caiu ração (ou pet comendo): pesagem completa, que é a que conta
+      io.waitMs(SETTLE_MS - QUICK_SETTLE_MS);
+      now = io.readStable();
+      if (!now.ok) { r.status = FeedStatus::ScaleError; break; }
+    } else {
+      now.grams = last;  // leitura rápida é ruidosa: sem ganho, não mexe na conta (nem marca "pet comendo")
+    }
     double delta;
     account(r, now, last, delta);
     io.progress(r.servedG);

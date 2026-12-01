@@ -54,6 +54,14 @@ ScaleReading readFood(const Calibration& cal) {
   return {true, raw.stable, platform - cal.bowlWeightG};
 }
 
+ScaleReading readFoodQuick(const Calibration& cal) {
+  Raw raw = readLive(cal);
+  if (!raw.ok || !isCalibrated(cal)) return {false, false, 0};
+  double platform = toPlatformGrams(raw.counts, cal);
+  if (platform > SCALE_OVERLOAD_G || platform < -500) return {false, raw.stable, 0};  // leitura absurda
+  return {true, raw.stable, platform - cal.bowlWeightG};
+}
+
 bool bowlPresent(double platformG, const Calibration& cal) {
   if (cal.bowlWeightG > BOWL_MIN_G) return platformG > cal.bowlWeightG * 0.5;
   return platformG > BOWL_MIN_G;
