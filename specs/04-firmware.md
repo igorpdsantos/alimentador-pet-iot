@@ -134,6 +134,9 @@ IDLE → PRECHECK → DESTRAVA → BASELINE → GIRA → ASSENTA → PESA ─┬
 
 - `restante_g = carga_g − Σ servido_g` desde o último `refill`. Cada `served_g` vem da balança (exato).
 - `carga_g`: `refill` com `full=true` usa `capacidade_g`; com `grams` usa o valor informado (somado ao restante).
+  Se a última refeição deu `NO_FLOW`/vazio (desde o boot), `grams` **começa do zero**: o tubo estava ~vazio.
+- `NO_FLOW` sem ser "vazio de verdade" (travamento) baixa o restante para no máximo 15 % da capacidade: se não saiu
+  ração, a estimativa não pode seguir alta (01/12/2026: tubo vazio seguia em 100 % e "coloquei 100 g" dava 800 g).
 - `capacidade_g` é **aprendida**: quando uma refeição termina em `NO_FLOW` depois de um refill cheio,
   `capacidade_g = Σ servido desde o refill` (média móvel com a anterior). Valor inicial 800 g.
 - `dias_restantes = restante_g / média diária servida (7 dias)`.

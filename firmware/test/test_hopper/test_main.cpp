@@ -32,8 +32,19 @@ void test_jam_with_food_left_is_not_empty() {
   Hopper h;
   hopperInit(h);
   hopperRefillGrams(h, 600);
-  TEST_ASSERT_FALSE(hopperNoFlow(h));
-  TEST_ASSERT_EQUAL_FLOAT(600, h.remainingG);
+  TEST_ASSERT_FALSE(hopperNoFlow(h));  // travamento, não "vazio"...
+  // ... mas se não saiu ração, a estimativa não pode continuar alta: no máximo 15 % (medido: tubo vazio seguia em 100 %)
+  TEST_ASSERT_EQUAL_FLOAT(120, h.remainingG);
+}
+
+void test_refill_after_empty_starts_from_zero() {
+  Hopper h;
+  hopperInit(h);
+  hopperRefillFull(h);              // estimativa em 800 g, mas o tubo esvaziou sem o firmware saber
+  hopperRefillGrams(h, 100, true);  // "coloquei 100 g" depois de NO_FLOW/vazio
+  TEST_ASSERT_EQUAL_FLOAT(100, h.remainingG);
+  hopperRefillGrams(h, 100);        // completar sem ter esvaziado: soma
+  TEST_ASSERT_EQUAL_FLOAT(200, h.remainingG);
 }
 
 void test_days_left() {
@@ -67,6 +78,7 @@ int main() {
   RUN_TEST(test_refill_and_serve);
   RUN_TEST(test_learns_capacity_after_full_refill);
   RUN_TEST(test_jam_with_food_left_is_not_empty);
+  RUN_TEST(test_refill_after_empty_starts_from_zero);
   RUN_TEST(test_days_left);
   RUN_TEST(test_low_alert);
   return UNITY_END();

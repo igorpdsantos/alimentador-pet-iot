@@ -29,8 +29,9 @@ void hopperRefillFull(Hopper& h) {
   h.servedSinceRefill = 0;
 }
 
-void hopperRefillGrams(Hopper& h, double g) {
+void hopperRefillGrams(Hopper& h, double g, bool wasEmpty) {
   if (g <= 0) return;
+  if (wasEmpty) h.remainingG = 0;
   h.remainingG += g;
   if (h.remainingG > h.capacityG) h.remainingG = h.capacityG;
   h.fullSinceRefill = false;
@@ -46,6 +47,7 @@ bool hopperNoFlow(Hopper& h) {
     reallyEmpty = true;
   }
   if (reallyEmpty) h.remainingG = 0;
+  else if (h.remainingG > 0.15 * h.capacityG) h.remainingG = 0.15 * h.capacityG;  // não saiu ração: no máximo "baixo"
   return reallyEmpty;
 }
 

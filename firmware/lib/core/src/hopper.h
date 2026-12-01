@@ -21,7 +21,8 @@ void hopperInit(Hopper& h);
 void hopperRollDay(Hopper& h, uint32_t today, int daysElapsed);
 void hopperServed(Hopper& h, double grams);
 void hopperRefillFull(Hopper& h);
-void hopperRefillGrams(Hopper& h, double grams);
+// Soma `grams` à estimativa. `wasEmpty` (a última refeição deu NO_FLOW/vazio): o tubo tinha ~0, começa do zero.
+void hopperRefillGrams(Hopper& h, double grams, bool wasEmpty = false);
 // Refeição terminou em NO_FLOW: reservatório considerado vazio; aprende a capacidade.
 // Devolve true se foi "vazio de verdade" (HOPPER_EMPTY), false se foi travamento com ração estimada.
 bool hopperNoFlow(Hopper& h);

@@ -112,7 +112,7 @@ std::string handleLocal(const Command& c) {
     case Cmd::Refill: {
       Lock l;
       if (c.refillFull) hopperRefillFull(g.hopper);
-      else hopperRefillGrams(g.hopper, c.grams);
+      else hopperRefillGrams(g.hopper, c.grams, g.noFlow || g.hopperEmpty);  // depois de NO_FLOW, o tubo estava ~vazio
       g.hopperEmpty = false;
       g.noFlow = false;
       storage::saveHopper(g.hopper);
